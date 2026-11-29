@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/koltuk_secimi_sayfasi.dart';
 import 'package:mobile/models/enumlar.dart';
 import 'package:mobile/models/sefer.dart';
-import 'package:mobile/odeme_sayfasi.dart';
+import 'package:mobile/yolcu_bilgileri_sayfasi.dart';
 import 'package:mobile/widgets/koltuk_dugmesi.dart';
 
 void main() {
@@ -31,7 +31,7 @@ void main() {
     int koltukSayisi = 8,
     Map<int, Cinsiyet> dolu = const {1: Cinsiyet.kadin, 4: Cinsiyet.erkek},
   }) async {
-    tester.view.physicalSize = const Size(400, 900);
+    tester.view.physicalSize = const Size(600, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -179,9 +179,9 @@ void main() {
     expect(dugme(tester, 6).seciliCinsiyet, isNull);
   });
 
-  testWidgets('Devam Et seçilen koltuklarla ödeme sayfasını açar', (
-    tester,
-  ) async {
+  testWidgets('Devam Et seçilen koltuklarla yolcu bilgileri sayfasını açar', (
+      tester,
+      ) async {
     await sayfayiAc(tester);
     await koltukSec(tester, 6, 'Kadın');
     await koltukSec(tester, 2, 'Kadın');
@@ -189,17 +189,18 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Devam Et'));
     await tester.pumpAndSettle();
 
-    final odeme = tester.widget<OdemeSayfasi>(find.byType(OdemeSayfasi));
-    expect(odeme.sefer, same(sefer));
-    expect(odeme.koltuklar, {2: Cinsiyet.kadin, 6: Cinsiyet.kadin});
-    expect(find.text('1000 TL Öde'), findsOneWidget);
+    final yolcuSayfasi = tester.widget<YolcuBilgileriSayfasi>(
+      find.byType(YolcuBilgileriSayfasi),
+    );
+    expect(yolcuSayfasi.sefer, same(sefer));
+    expect(yolcuSayfasi.koltuklar, {2: Cinsiyet.kadin, 6: Cinsiyet.kadin});
+    expect(find.text('Ödemeye Geç (1000 TL)'), findsOneWidget);
 
     // Geri dönülünce seçim yerinde durur
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(dugme(tester, 2).seciliCinsiyet, Cinsiyet.kadin);
   });
-
   testWidgets('Koltuk sayısı ve dolu koltuklar verilmezse örnek veri '
       'kullanılır', (tester) async {
     tester.view.physicalSize = const Size(400, 900);
