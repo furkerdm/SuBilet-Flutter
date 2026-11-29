@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'models/enumlar.dart';
 import 'models/koltuk_plani.dart';
 import 'models/sefer.dart';
-import 'odeme_sayfasi.dart';
+import 'yolcu_bilgileri_sayfasi.dart';
 import 'widgets/koltuk_dugmesi.dart';
 import 'widgets/sefer_karti.dart';
 
@@ -152,13 +152,11 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
   }
 
   void _devamEt() {
-    // GEÇİCİ: yolcu bilgileri formu (Furkan, 5. hafta) gelince önce o sayfa
-    // açılacak, ödeme sayfasına oradan geçilecek
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => OdemeSayfasi(
+        builder: (context) => YolcuBilgileriSayfasi(
           sefer: widget.sefer,
           koltuklar: Map.of(_secimler),
         ),
