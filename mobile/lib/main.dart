@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:mobile/giris_sayfasi.dart';
+import 'giris_sayfasi.dart';
+import 'kayit_sayfasi.dart';
 import 'sefer_listesi_sayfasi.dart';
 import 'sehirler.dart';
+
 void main() => runApp(const SuBiletApp());
 
 class SuBiletApp extends StatelessWidget {
@@ -21,7 +23,159 @@ class SuBiletApp extends StatelessWidget {
         useMaterial3: true,
         colorSchemeSeed: Colors.indigo,
       ),
-      home: const SeferAramaSayfasi(),
+      home: const AnaIskelet(),
+    );
+  }
+}
+
+class AnaIskelet extends StatefulWidget {
+  const AnaIskelet({super.key});
+
+  @override
+  State<AnaIskelet> createState() => _AnaIskeletState();
+}
+
+class _AnaIskeletState extends State<AnaIskelet> {
+  int _seciliSekme = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: IndexedStack(
+        index: _seciliSekme,
+        children: const [
+          SeferAramaSayfasi(),
+          _BiletlerimYerTutucu(),
+          GirisSayfasi(),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _seciliSekme,
+        onDestinationSelected: (indeks) => setState(() => _seciliSekme = indeks),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.directions_bus_outlined),
+            selectedIcon: Icon(Icons.directions_bus),
+            label: 'Sefer Ara',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.confirmation_number_outlined),
+            selectedIcon: Icon(Icons.confirmation_number),
+            label: 'Biletlerim',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
+            label: 'Hesabım',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BiletlerimYerTutucu extends StatelessWidget {
+  const _BiletlerimYerTutucu();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Biletlerim'),
+        backgroundColor: Colors.indigo,
+        foregroundColor: Colors.white,
+        centerTitle: true,
+      ),
+      drawer: const UygulamaMenusu(),
+      body: const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.confirmation_number_outlined,
+                size: 64,
+                color: Colors.indigo,
+              ),
+              SizedBox(height: 12),
+              Text(
+                'Henüz aktif biletiniz bulunmuyor',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              SizedBox(height: 6),
+              Text(
+                'Satın aldığınız biletler ve PNR sorgulama ekranı 7. haftada burada listelenecek.',
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class UygulamaMenusu extends StatelessWidget {
+  const UygulamaMenusu({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Drawer(
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          const DrawerHeader(
+            decoration: BoxDecoration(color: Colors.indigo),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Icon(
+                  Icons.directions_bus_rounded,
+                  color: Colors.white,
+                  size: 40,
+                ),
+                SizedBox(height: 8),
+                Text(
+                  'ŞuBilet',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Text(
+                  'Şehirlerarası Otobüs Bileti',
+                  style: TextStyle(color: Colors.white70, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.login),
+            title: const Text('Giriş Yap'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const GirisSayfasi()),
+              );
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.person_add_outlined),
+            title: const Text('Kayıt Ol'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const KayitSayfasi()),
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }
@@ -182,6 +336,7 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.grey.shade100,
+      drawer: const UygulamaMenusu(),
       appBar: AppBar(
         title: const Text('ŞuBilet - Otobüs Bileti'),
         backgroundColor: Colors.indigo,
@@ -206,7 +361,9 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
           children: [
             Card(
               elevation: 4,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
                 child: Column(
@@ -218,11 +375,17 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: ListTile(
-                        leading: const Icon(Icons.location_on, color: Colors.indigo),
+                        leading: const Icon(
+                          Icons.location_on,
+                          color: Colors.indigo,
+                        ),
                         title: const Text('Kalkış Noktası'),
                         subtitle: _sehirSecimi(kalkisMi: true),
                         trailing: IconButton(
-                          icon: const Icon(Icons.swap_vert, color: Colors.indigo),
+                          icon: const Icon(
+                            Icons.swap_vert,
+                            color: Colors.indigo,
+                          ),
                           tooltip: 'Yön Değiştir',
                           onPressed: _sehirleriDegistir,
                         ),
@@ -272,7 +435,10 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
                             style: _secilenEtiket == 'Bugün'
                                 ? OutlinedButton.styleFrom(
                               backgroundColor: Colors.indigo.shade50,
-                              side: const BorderSide(color: Colors.indigo, width: 2),
+                              side: const BorderSide(
+                                color: Colors.indigo,
+                                width: 2,
+                              ),
                             )
                                 : null,
                             onPressed: () => _tarihAyarla(0, 'Bugün'),
@@ -286,7 +452,10 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
                             style: _secilenEtiket == 'Yarın'
                                 ? OutlinedButton.styleFrom(
                               backgroundColor: Colors.indigo.shade50,
-                              side: const BorderSide(color: Colors.indigo, width: 2),
+                              side: const BorderSide(
+                                color: Colors.indigo,
+                                width: 2,
+                              ),
                             )
                                 : null,
                             onPressed: () => _tarihAyarla(1, 'Yarın'),
@@ -307,7 +476,10 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
                     const SizedBox(height: 12),
                     // Seçilen Tarihin Ekranda Gösterildiği Kısım
                     Container(
-                      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 8,
+                        horizontal: 12,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.grey.shade50,
                         borderRadius: BorderRadius.circular(8),
@@ -316,7 +488,11 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.calendar_today, size: 18, color: Colors.indigo),
+                          const Icon(
+                            Icons.calendar_today,
+                            size: 18,
+                            color: Colors.indigo,
+                          ),
                           const SizedBox(width: 8),
                           Text(
                             'Seyahat Tarihi: ${_tarihMetni(_secilenTarih)} ($_secilenEtiket)',
@@ -336,7 +512,10 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
                       height: 50,
                       child: FilledButton.icon(
                         icon: const Icon(Icons.search),
-                        label: const Text('Otobüs Bileti Bul', style: TextStyle(fontSize: 16)),
+                        label: const Text(
+                          'Otobüs Bileti Bul',
+                          style: TextStyle(fontSize: 16),
+                        ),
                         // Kural sağlanmıyorsa buton pasif olur
                         onPressed: _aramaYapilabilir ? _seferAra : null,
                       ),
