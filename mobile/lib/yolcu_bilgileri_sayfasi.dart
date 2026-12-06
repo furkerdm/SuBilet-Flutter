@@ -5,17 +5,20 @@ import 'models/enumlar.dart';
 import 'models/sefer.dart';
 import 'models/yolcu_bilgisi.dart';
 import 'odeme_sayfasi.dart';
+import 'services/api_servisi.dart';
 import 'widgets/koltuk_dugmesi.dart';
 import 'widgets/sefer_karti.dart';
 
 class YolcuBilgileriSayfasi extends StatefulWidget {
   final Sefer sefer;
   final Map<int, Cinsiyet> koltuklar;
+  final ApiServisi? apiServisi;
 
   const YolcuBilgileriSayfasi({
     super.key,
     required this.sefer,
     required this.koltuklar,
+    this.apiServisi,
   });
 
   @override
@@ -58,12 +61,27 @@ class _YolcuBilgileriSayfasiState extends State<YolcuBilgileriSayfasi> {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
 
+    final yolcular = [
+      for (final no in _koltukNolari)
+        YolcuBilgisi(
+          koltukNo: no,
+          cinsiyet: widget.koltuklar[no]!,
+          tcKimlikNo: _tcControllers[no]!.text.trim(),
+          ad: _adControllers[no]!.text.trim(),
+          soyad: _soyadControllers[no]!.text.trim(),
+        ),
+    ];
+
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => OdemeSayfasi(
           sefer: widget.sefer,
           koltuklar: Map.of(widget.koltuklar),
+          yolcular: yolcular,
+          iletisimEposta: _epostaController.text.trim(),
+          iletisimTelefon: _telefonController.text.trim(),
+          apiServisi: widget.apiServisi,
         ),
       ),
     );
