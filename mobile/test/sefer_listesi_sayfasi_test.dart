@@ -111,7 +111,7 @@ void main() {
 
     final firmalar = tester
         .widgetList<SeferKarti>(find.byType(SeferKarti))
-        .map((kart) => kart.sefer.firmaAdi)
+        .map((kart) => kart.sefer.firmaAd)
         .toSet();
     expect(firmalar, {'Ege Yıldızı Turizm'});
     expect(find.text('2 sefer'), findsOneWidget);

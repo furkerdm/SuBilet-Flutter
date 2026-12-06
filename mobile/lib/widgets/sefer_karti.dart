@@ -43,7 +43,7 @@ class SeferKarti extends StatelessWidget {
           child: const Icon(Icons.directions_bus),
         ),
         title: Text(
-          sefer.firmaAdi,
+          sefer.firmaAd,
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         subtitle: Text(

@@ -440,7 +440,7 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('${sefer.kalkisSehirAdi} → ${sefer.varisSehirAdi}'),
+        title: Text('${sefer.kalkisSehirAd} → ${sefer.varisSehirAd}'),
         backgroundColor: Colors.indigo,
         foregroundColor: Colors.white,
       ),

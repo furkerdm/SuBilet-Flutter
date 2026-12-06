@@ -43,7 +43,7 @@ class _SeferListesiSayfasiState extends State<SeferListesiSayfasi> {
 
   // Listede seferi olan firmalar (firma no → ad), ada göre sıralı
   late final List<MapEntry<int, String>> _firmalar = {
-    for (final s in _seferler) s.firmaId: s.firmaAdi,
+    for (final s in _seferler) s.firmaId: s.firmaAd,
   }.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
 
   // Seçili firmaya ve sıralamaya göre ekranda gösterilecek seferler
@@ -69,7 +69,7 @@ class _SeferListesiSayfasiState extends State<SeferListesiSayfasi> {
     Sefer sefer(
       int id,
       int firmaId,
-      String firmaAdi,
+      String firmaAd,
       KoltukDuzeni koltukDuzeni,
       int saat,
       int dakika,
@@ -81,13 +81,13 @@ class _SeferListesiSayfasiState extends State<SeferListesiSayfasi> {
       return Sefer(
         id: id,
         firmaId: firmaId,
-        firmaAdi: firmaAdi,
+        firmaAd: firmaAd,
         otobusId: 10 + id,
         koltukDuzeni: koltukDuzeni,
         kalkisSehirId: 6,
-        kalkisSehirAdi: widget.kalkisSehir,
+        kalkisSehirAd: widget.kalkisSehir,
         varisSehirId: 34,
-        varisSehirAdi: widget.varisSehir,
+        varisSehirAd: widget.varisSehir,
         kalkisZamani: kalkis,
         tahminiVarisZamani: kalkis.add(Duration(minutes: sureDakika)),
         fiyat: fiyat,
