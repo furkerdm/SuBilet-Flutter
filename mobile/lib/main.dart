@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'giris_sayfasi.dart';
@@ -9,20 +12,30 @@ import 'sehirler.dart';
 import 'services/api_servisi.dart';
 import 'widgets/koltuk_dugmesi.dart';
 
-import 'dart:io';
-
+// Geliştirmede backend ASP.NET'in kendinden imzalı sertifikasıyla çalışıyor.
+// Sertifika kontrolü yalnızca debug derlemede ve yalnızca yerel sunucu için atlanır;
+// yayın derlemesinde hiçbir sertifika kabul edilmez.
 class _GelistirmeHttpOverrides extends HttpOverrides {
+  static const _yerelSunucular = {
+    'localhost',
+    '127.0.0.1',
+    '10.0.2.2',
+    ApiServisi.yerelIp,
+  };
+
   @override
   HttpClient createHttpClient(SecurityContext? context) {
     return super.createHttpClient(context)
-      ..badCertificateCallback = (cert, host, port) => true;
+      ..badCertificateCallback =
+          (cert, host, port) => _yerelSunucular.contains(host);
   }
 }
 
 void main() {
-  HttpOverrides.global = _GelistirmeHttpOverrides();
+  if (kDebugMode) HttpOverrides.global = _GelistirmeHttpOverrides();
   runApp(const SuBiletApp());
 }
+
 class SuBiletApp extends StatelessWidget {
   const SuBiletApp({super.key});
 
