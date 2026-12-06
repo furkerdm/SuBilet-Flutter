@@ -36,9 +36,12 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
         (widget.sefer.koltukDuzeni == KoltukDuzeni.ikiArtiBir ? 41 : 46),
   );
 
-  late Map<int, Cinsiyet> _doluKoltuklar =
-      widget.doluKoltuklar ?? _ornekDoluKoltuklar();
+  // Sunucuya bağlıyken dolu koltuklar yalnızca API'den gelir; örnek veri
+  // yalnızca API verilmeyen testlerde ve önizlemede kullanılır
+  late Map<int, Cinsiyet> _doluKoltuklar = widget.doluKoltuklar ??
+      (widget.apiServisi != null ? {} : _ornekDoluKoltuklar());
   bool _yukleniyor = false;
+  String? _hataMesaji;
 
   final Map<int, Cinsiyet> _secimler = {};
 
@@ -53,7 +56,10 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
   }
 
   Future<void> _koltuklariYukle() async {
-    setState(() => _yukleniyor = true);
+    setState(() {
+      _yukleniyor = true;
+      _hataMesaji = null;
+    });
     try {
       final dolu = await widget.apiServisi!.doluKoltuklariGetir(widget.sefer.id);
       if (!mounted) return;
@@ -64,9 +70,31 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _yukleniyor = false);
-      _bildir(e.toString());
+      // Dolu koltuklar bilinmeden seçim yaptırılmaz
+      setState(() {
+        _yukleniyor = false;
+        _hataMesaji = e.toString();
+      });
     }
+  }
+
+  Widget _hataEkrani() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(_hataMesaji!, textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: _koltuklariYukle,
+              child: const Text('Tekrar Dene'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Map<int, Cinsiyet> _ornekDoluKoltuklar() {
@@ -459,6 +487,8 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
       ),
       body: _yukleniyor
           ? const Center(child: CircularProgressIndicator())
+          : _hataMesaji != null
+          ? _hataEkrani()
           : ListView(
         padding: const EdgeInsets.only(bottom: 16),
         children: [
@@ -470,7 +500,8 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
           ),
         ],
       ),
-      bottomNavigationBar: _secimCubugu(),
+      bottomNavigationBar:
+          _yukleniyor || _hataMesaji != null ? null : _secimCubugu(),
     );
   }
 }

@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'giris_sayfasi.dart';
@@ -9,20 +12,30 @@ import 'sehirler.dart';
 import 'services/api_servisi.dart';
 import 'widgets/koltuk_dugmesi.dart';
 
-import 'dart:io';
-
+// Geliştirmede backend ASP.NET'in kendinden imzalı sertifikasıyla çalışıyor.
+// Sertifika kontrolü yalnızca debug derlemede ve yalnızca yerel sunucu için atlanır;
+// yayın derlemesinde hiçbir sertifika kabul edilmez.
 class _GelistirmeHttpOverrides extends HttpOverrides {
+  static const _yerelSunucular = {
+    'localhost',
+    '127.0.0.1',
+    '10.0.2.2',
+    ApiServisi.yerelIp,
+  };
+
   @override
   HttpClient createHttpClient(SecurityContext? context) {
     return super.createHttpClient(context)
-      ..badCertificateCallback = (cert, host, port) => true;
+      ..badCertificateCallback =
+          (cert, host, port) => _yerelSunucular.contains(host);
   }
 }
 
 void main() {
-  HttpOverrides.global = _GelistirmeHttpOverrides();
+  if (kDebugMode) HttpOverrides.global = _GelistirmeHttpOverrides();
   runApp(const SuBiletApp());
 }
+
 class SuBiletApp extends StatelessWidget {
   const SuBiletApp({super.key});
 
@@ -117,8 +130,9 @@ class _BiletlerimYerTutucuState extends State<_BiletlerimYerTutucu> {
   Future<void> _sorgula() async {
     FocusScope.of(context).unfocus();
     final pnr = _pnrController.text.trim();
-    if (pnr.isEmpty) {
-      setState(() => _hataMesaji = 'Lütfen PNR kodunu girin.');
+    final soyad = _soyadController.text.trim();
+    if (pnr.isEmpty || soyad.isEmpty) {
+      setState(() => _hataMesaji = 'PNR kodunu ve yolcunun soyadını girin.');
       return;
     }
 
@@ -132,7 +146,7 @@ class _BiletlerimYerTutucuState extends State<_BiletlerimYerTutucu> {
       final api = widget.apiServisi ?? ApiServisi();
       final sonuc = await api.pnrIleSorgula(
         pnrKodu: pnr,
-        soyad: _soyadController.text,
+        soyad: soyad,
       );
       if (!mounted) return;
       setState(() {
@@ -180,7 +194,7 @@ class _BiletlerimYerTutucuState extends State<_BiletlerimYerTutucu> {
     setState(() => _yukleniyor = true);
     try {
       final api = widget.apiServisi ?? ApiServisi();
-      await api.biletIptalEt(bilet.pnrKodu);
+      await api.biletIptalEt(bilet.id);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('${bilet.pnrKodu} kodlu bilet iptal edildi.')),
@@ -238,7 +252,7 @@ class _BiletlerimYerTutucuState extends State<_BiletlerimYerTutucu> {
                     controller: _soyadController,
                     textCapitalization: TextCapitalization.words,
                     decoration: const InputDecoration(
-                      labelText: 'Yolcu Soyadı (İsteğe bağlı)',
+                      labelText: 'Yolcu Soyadı',
                       prefixIcon: Icon(Icons.person_outline),
                       border: OutlineInputBorder(),
                     ),

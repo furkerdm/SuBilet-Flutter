@@ -56,10 +56,22 @@ class ApiServisi {
     return Uri.parse('$baseUrl$temizYol').replace(queryParameters: sorgu);
   }
 
+  List<Sehir>? _sehirOnbellegi;
+
   Future<List<Sehir>> sehirleriGetir() async {
     final yanit = await _istekYap(() => _client.get(_uri('/api/sehirler'), headers: _headers));
     final liste = _jsonListeCoz(yanit);
-    return liste.map((e) => Sehir.fromJson(e as Map<String, dynamic>)).toList();
+    return _sehirOnbellegi =
+        liste.map((e) => Sehir.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  // Arama ekranı şehir adlarıyla çalışıyor; API ise şehir Id'si bekliyor
+  Future<int> _sehirIdBul(String ad) async {
+    final sehirler = _sehirOnbellegi ?? await sehirleriGetir();
+    for (final sehir in sehirler) {
+      if (sehir.ad == ad) return sehir.id;
+    }
+    throw ApiHatasi('$ad şehri sunucuda bulunamadı.');
   }
 
   Future<List<Sefer>> seferleriAra({
@@ -72,8 +84,8 @@ class ApiServisi {
     final tarihStr = '${tarih.year}-$ay-$gun';
 
     final uri = _uri('/api/seferler', {
-      'kalkis': kalkisSehir,
-      'varis': varisSehir,
+      'kalkisSehirId': '${await _sehirIdBul(kalkisSehir)}',
+      'varisSehirId': '${await _sehirIdBul(varisSehir)}',
       'tarih': tarihStr,
     });
 
@@ -82,28 +94,16 @@ class ApiServisi {
     return liste.map((e) => Sefer.fromJson(e as Map<String, dynamic>)).toList();
   }
 
+  // GET /api/seferler/{id}/koltuklar → { koltukDuzeni, koltukSayisi, doluKoltuklar: [{ koltukNo, cinsiyet }] }
   Future<DoluKoltukHaritasi> doluKoltuklariGetir(int seferId) async {
     final yanit = await _istekYap(
-          () => _client.get(_uri('/api/seferler/$seferId/koltuklar'), headers: _headers),
+      () => _client.get(_uri('/api/seferler/$seferId/koltuklar'), headers: _headers),
     );
-    final veri = jsonDecode(utf8.decode(yanit.bodyBytes));
-    final sonuc = <int, Cinsiyet>{};
-
-    if (veri is List) {
-      for (final oge in veri) {
-        final map = oge as Map<String, dynamic>;
-        sonuc[map['koltukNo'] as int] = Cinsiyet.fromJson(map['cinsiyet']);
-      }
-    } else if (veri is Map<String, dynamic>) {
-      final kaynak = (veri['doluKoltuklar'] as Map<String, dynamic>?) ?? veri;
-      for (final entry in kaynak.entries) {
-        final no = int.tryParse(entry.key);
-        if (no != null) {
-          sonuc[no] = Cinsiyet.fromJson(entry.value);
-        }
-      }
-    }
-    return sonuc;
+    final veri = jsonDecode(utf8.decode(yanit.bodyBytes)) as Map<String, dynamic>;
+    return {
+      for (final oge in veri['doluKoltuklar'] as List<dynamic>)
+        (oge as Map<String, dynamic>)['koltukNo'] as int: Cinsiyet.fromJson(oge['cinsiyet']),
+    };
   }
 
   Future<SatinAlmaYaniti> biletSatinAl(SatinAlmaIstegi istek) async {
@@ -118,10 +118,11 @@ class ApiServisi {
     return SatinAlmaYaniti.fromJson(map);
   }
 
-  Future<List<Bilet>> pnrIleSorgula({required String pnrKodu, String? soyad}) async {
+  // GET /api/biletler/sorgula?pnr=&soyad= — ikisi de zorunlu; bulunamazsa 404
+  Future<List<Bilet>> pnrIleSorgula({required String pnrKodu, required String soyad}) async {
     final sorgu = <String, String>{
       'pnr': pnrKodu.trim().toUpperCase(),
-      if (soyad != null && soyad.trim().isNotEmpty) 'soyad': soyad.trim(),
+      'soyad': soyad.trim(),
     };
     final yanit = await _istekYap(
           () => _client.get(_uri('/api/biletler/sorgula', sorgu), headers: _headers),
@@ -133,16 +134,22 @@ class ApiServisi {
     return [Bilet.fromJson(veri as Map<String, dynamic>)];
   }
 
-  Future<void> biletIptalEt(String pnrKodu) async {
-    await _istekYap(
-          () => _client.delete(_uri('/api/biletler/${pnrKodu.trim()}'), headers: _headers),
+  // POST /api/biletler/{id}/iptal — token gerekir; 403 başkasının bileti, 409 süre geçti / zaten iptal
+  Future<Bilet> biletIptalEt(int biletId) async {
+    final yanit = await _istekYap(
+      () => _client.post(_uri('/api/biletler/$biletId/iptal'), headers: _headers),
     );
+    final veri = jsonDecode(utf8.decode(yanit.bodyBytes)) as Map<String, dynamic>;
+    return Bilet.fromJson(veri['bilet'] as Map<String, dynamic>);
   }
 
   Future<http.Response> _istekYap(Future<http.Response> Function() cagri) async {
     try {
       final yanit = await cagri().timeout(const Duration(seconds: 15));
       if (yanit.statusCode >= 200 && yanit.statusCode < 300) return yanit;
+      if (yanit.statusCode == 401) {
+        throw const ApiHatasi('Bu işlem için giriş yapmanız gerekiyor.', durumKodu: 401);
+      }
       throw ApiHatasi(_hataMesajiAyikla(yanit), durumKodu: yanit.statusCode);
     } on ApiHatasi {
       rethrow;
@@ -168,6 +175,13 @@ class ApiServisi {
       if (metin.isEmpty) return 'Sunucu hatası (${yanit.statusCode}).';
       final json = jsonDecode(metin);
       if (json is Map<String, dynamic>) {
+        // Doğrulama hatasında (400) ilk alanın ilk mesajı gösterilir
+        final hatalar = json['errors'];
+        if (hatalar is Map<String, dynamic>) {
+          for (final mesajlar in hatalar.values) {
+            if (mesajlar is List && mesajlar.isNotEmpty) return mesajlar.first.toString();
+          }
+        }
         return (json['mesaj'] ?? json['message'] ?? json['title'] ?? 'İşlem başarısız.').toString();
       }
       return metin;
