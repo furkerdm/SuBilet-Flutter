@@ -4,37 +4,37 @@ import 'package:flutter/services.dart';
 import 'models/enumlar.dart';
 import 'models/kart_dogrulama.dart';
 import 'models/odeme_sonucu.dart';
+import 'models/satin_alma.dart';
 import 'models/sefer.dart';
+import 'models/yolcu_bilgisi.dart';
+import 'services/api_servisi.dart';
 import 'widgets/bilet_onay_diyalogu.dart';
 import 'widgets/kart_bicimleyicileri.dart';
 import 'widgets/koltuk_dugmesi.dart';
 import 'widgets/sefer_karti.dart';
 
-/// Kredi kartı simülasyonu. Gerçek ödeme alınmaz; kart bilgileri yalnızca
-/// biçim ve Luhn ile kontrol edilir. Ödemeden sonra kart alanları temizlenir,
-/// elde yalnızca kartın son 4 hanesi kalır (7. haftada sunucuya giden de bu).
 class OdemeSayfasi extends StatefulWidget {
   final Sefer sefer;
-
-  /// Seçilen koltuklar: koltuk no → yolcunun cinsiyeti
   final Map<int, Cinsiyet> koltuklar;
-
-  /// GEÇİCİ: PNR 7. haftada sunucudan gelecek. Testlerde sabit kod verilir.
-  final String Function() pnrUret;
-
-  /// Ödemenin "işleniyor" görünümünde bekleme süresi
+  final List<YolcuBilgisi>? yolcular;
+  final String? iletisimEposta;
+  final String? iletisimTelefon;
+  final ApiServisi? apiServisi;
   final Duration islemSuresi;
-
-  /// Son kullanma tarihi kontrolünde bugünün yerine geçer (testler için)
   final DateTime? simdi;
+  final String Function() pnrUret;
 
   const OdemeSayfasi({
     super.key,
     required this.sefer,
     required this.koltuklar,
-    this.pnrUret = PnrUretici.uret,
-    this.islemSuresi = const Duration(milliseconds: 1200),
+    this.yolcular,
+    this.iletisimEposta,
+    this.iletisimTelefon,
+    this.apiServisi,
+    this.islemSuresi = const Duration(milliseconds: 900),
     this.simdi,
+    this.pnrUret = PnrUretici.uret,
   });
 
   @override
@@ -68,45 +68,77 @@ class _OdemeSayfasiState extends State<OdemeSayfasi> {
     if (!_formAnahtari.currentState!.validate()) return;
 
     setState(() => _isleniyor = true);
-    await Future<void>.delayed(widget.islemSuresi);
-    if (!mounted) return;
-
-    // Kart bilgilerinden yalnızca son 4 hane tutulur
     final sonDortHane = KartDogrulama.sonDortHane(_kartNumarasi.text);
-    final pnrler = <String>{};
-    final sonuc = OdemeSonucu(
-      sefer: widget.sefer,
-      kartSonDortHane: sonDortHane,
-      odemeTarihi: DateTime.now(),
-      biletler: [
-        for (final no in _koltukNolari)
-          BiletOzeti(
-            koltukNo: no,
-            cinsiyet: widget.koltuklar[no]!,
-            pnrKodu: _benzersizPnr(pnrler),
+
+    try {
+      final List<BiletOzeti> biletler;
+      if (widget.apiServisi != null && widget.yolcular != null) {
+        final yanit = await widget.apiServisi!.biletSatinAl(
+          SatinAlmaIstegi(
+            seferId: widget.sefer.id,
+            kartSonDortHane: sonDortHane,
+            iletisimEposta: widget.iletisimEposta ?? '',
+            iletisimTelefon: widget.iletisimTelefon ?? '',
+            yolcular: widget.yolcular!,
           ),
-      ],
-    );
+        );
+        biletler = [
+          for (final b in yanit.biletler)
+            BiletOzeti(
+              koltukNo: b.koltukNo,
+              cinsiyet: widget.koltuklar[b.koltukNo] ?? Cinsiyet.erkek,
+              pnrKodu: b.pnrKodu,
+            ),
+        ];
+      } else {
+        await Future<void>.delayed(widget.islemSuresi);
+        if (!mounted) return;
+        final pnrler = <String>{};
+        biletler = [
+          for (final no in _koltukNolari)
+            BiletOzeti(
+              koltukNo: no,
+              cinsiyet: widget.koltuklar[no]!,
+              pnrKodu: _benzersizPnr(pnrler),
+            ),
+        ];
+      }
 
-    _kartSahibi.clear();
-    _kartNumarasi.clear();
-    _sonKullanma.clear();
-    _cvv.clear();
-    setState(() => _isleniyor = false);
+      if (!mounted) return;
+      final sonuc = OdemeSonucu(
+        sefer: widget.sefer,
+        kartSonDortHane: sonDortHane,
+        odemeTarihi: DateTime.now(),
+        biletler: biletler,
+      );
 
-    await BiletOnayDiyalogu.goster(
-      context,
-      sonuc,
-      // Satın alma bitti; koltuk seçimi ve sefer listesine geri dönülmez
-      onTamam: () => Navigator.of(context).popUntil((route) => route.isFirst),
-    );
+      _kartSahibi.clear();
+      _kartNumarasi.clear();
+      _sonKullanma.clear();
+      _cvv.clear();
+      setState(() => _isleniyor = false);
+
+      await BiletOnayDiyalogu.goster(
+        context,
+        sonuc,
+        onTamam: () => Navigator.of(context).popUntil((route) => route.isFirst),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isleniyor = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
+    }
   }
 
-  // Aynı satın almadaki biletlerin PNR kodları birbirinden farklı olmalı
   String _benzersizPnr(Set<String> kullanilanlar) {
-    var pnr = widget.pnrUret();
+    var pnr = PnrUretici.uret();
     for (var deneme = 0; !kullanilanlar.add(pnr) && deneme < 20; deneme++) {
-      pnr = widget.pnrUret();
+      pnr = PnrUretici.uret();
     }
     return pnr;
   }
@@ -189,7 +221,7 @@ class _OdemeSayfasiState extends State<OdemeSayfasi> {
                 Expanded(
                   child: Text(
                     'Bu bir ödeme simülasyonudur; kartınızdan para çekilmez. '
-                    'Kart numaranız saklanmaz, yalnızca son 4 hanesi kaydedilir.',
+                        'Kart numaranız saklanmaz, yalnızca son 4 hanesi kaydedilir.',
                     style: TextStyle(
                       fontSize: 13,
                       color: renkler.onSurfaceVariant,
@@ -303,16 +335,16 @@ class _OdemeSayfasiState extends State<OdemeSayfasi> {
             ),
             child: _isleniyor
                 ? const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox.square(
-                        dimension: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2.5),
-                      ),
-                      SizedBox(width: 12),
-                      Text('Ödeme işleniyor...'),
-                    ],
-                  )
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2.5),
+                ),
+                SizedBox(width: 12),
+                Text('Ödeme işleniyor...'),
+              ],
+            )
                 : Text('${_toplam.toStringAsFixed(0)} TL Öde'),
           ),
         ),
@@ -323,7 +355,6 @@ class _OdemeSayfasiState extends State<OdemeSayfasi> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      // Ödeme işlenirken geri dönülmesin
       canPop: !_isleniyor,
       child: Scaffold(
         appBar: AppBar(
@@ -331,7 +362,6 @@ class _OdemeSayfasiState extends State<OdemeSayfasi> {
           backgroundColor: Colors.indigo,
           foregroundColor: Colors.white,
         ),
-        // Klavye açılınca alanlar taşmasın, kaydırılabilsin
         body: SingleChildScrollView(
           padding: const EdgeInsets.only(top: 6, bottom: 16),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,

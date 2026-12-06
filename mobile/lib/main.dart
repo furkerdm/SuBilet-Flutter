@@ -2,11 +2,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'giris_sayfasi.dart';
 import 'kayit_sayfasi.dart';
+import 'models/bilet.dart';
+import 'models/enumlar.dart';
 import 'sefer_listesi_sayfasi.dart';
 import 'sehirler.dart';
+import 'services/api_servisi.dart';
+import 'widgets/koltuk_dugmesi.dart';
 
-void main() => runApp(const SuBiletApp());
+import 'dart:io';
 
+class _GelistirmeHttpOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) {
+    return super.createHttpClient(context)
+      ..badCertificateCallback = (cert, host, port) => true;
+  }
+}
+
+void main() {
+  HttpOverrides.global = _GelistirmeHttpOverrides();
+  runApp(const SuBiletApp());
+}
 class SuBiletApp extends StatelessWidget {
   const SuBiletApp({super.key});
 
@@ -15,7 +31,6 @@ class SuBiletApp extends StatelessWidget {
     return MaterialApp(
       title: 'ŞuBilet',
       debugShowCheckedModeBanner: false,
-      // Takvim ve diyalog gibi hazır bileşenler Türkçe görünsün
       locale: const Locale('tr', 'TR'),
       supportedLocales: const [Locale('tr', 'TR')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -36,6 +51,7 @@ class AnaIskelet extends StatefulWidget {
 }
 
 class _AnaIskeletState extends State<AnaIskelet> {
+  final _apiServisi = ApiServisi();
   int _seciliSekme = 0;
 
   @override
@@ -43,10 +59,10 @@ class _AnaIskeletState extends State<AnaIskelet> {
     return Scaffold(
       body: IndexedStack(
         index: _seciliSekme,
-        children: const [
-          SeferAramaSayfasi(),
-          _BiletlerimYerTutucu(),
-          GirisSayfasi(),
+        children: [
+          SeferAramaSayfasi(apiServisi: _apiServisi),
+          _BiletlerimYerTutucu(apiServisi: _apiServisi),
+          const GirisSayfasi(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -74,8 +90,118 @@ class _AnaIskeletState extends State<AnaIskelet> {
   }
 }
 
-class _BiletlerimYerTutucu extends StatelessWidget {
-  const _BiletlerimYerTutucu();
+class _BiletlerimYerTutucu extends StatefulWidget {
+  final ApiServisi? apiServisi;
+
+  const _BiletlerimYerTutucu({this.apiServisi});
+
+  @override
+  State<_BiletlerimYerTutucu> createState() => _BiletlerimYerTutucuState();
+}
+
+class _BiletlerimYerTutucuState extends State<_BiletlerimYerTutucu> {
+  final _pnrController = TextEditingController();
+  final _soyadController = TextEditingController();
+  List<Bilet> _biletler = [];
+  bool _yukleniyor = false;
+  String? _hataMesaji;
+  bool _sorgulandi = false;
+
+  @override
+  void dispose() {
+    _pnrController.dispose();
+    _soyadController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sorgula() async {
+    FocusScope.of(context).unfocus();
+    final pnr = _pnrController.text.trim();
+    if (pnr.isEmpty) {
+      setState(() => _hataMesaji = 'Lütfen PNR kodunu girin.');
+      return;
+    }
+
+    setState(() {
+      _yukleniyor = true;
+      _hataMesaji = null;
+      _sorgulandi = true;
+    });
+
+    try {
+      final api = widget.apiServisi ?? ApiServisi();
+      final sonuc = await api.pnrIleSorgula(
+        pnrKodu: pnr,
+        soyad: _soyadController.text,
+      );
+      if (!mounted) return;
+      setState(() {
+        _biletler = sonuc;
+        _yukleniyor = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _biletler = [];
+        _hataMesaji = e.toString();
+        _yukleniyor = false;
+      });
+    }
+  }
+
+  Future<void> _iptalEt(Bilet bilet) async {
+    final onay = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Bilet İptali'),
+        content: Text(
+          '${bilet.pnrKodu} PNR kodlu (${bilet.sefer.kalkisSehirAd} → '
+              '${bilet.sefer.varisSehirAd}, Koltuk ${bilet.koltukNo}) biletinizi '
+              'iptal etmek istediğinize emin misiniz?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+            child: const Text('İptal Et'),
+          ),
+        ],
+      ),
+    );
+
+    if (onay != true || !mounted) return;
+
+    setState(() => _yukleniyor = true);
+    try {
+      final api = widget.apiServisi ?? ApiServisi();
+      await api.biletIptalEt(bilet.pnrKodu);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${bilet.pnrKodu} kodlu bilet iptal edildi.')),
+      );
+      await _sorgula();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _yukleniyor = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
+    }
+  }
+
+  String _tarihSaat(DateTime z) {
+    String iki(int s) => s.toString().padLeft(2, '0');
+    return '${iki(z.day)}.${iki(z.month)}.${z.year} ${iki(z.hour)}:${iki(z.minute)}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -87,30 +213,148 @@ class _BiletlerimYerTutucu extends StatelessWidget {
         centerTitle: true,
       ),
       drawer: const UygulamaMenusu(),
-      body: const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.confirmation_number_outlined,
-                size: 64,
-                color: Colors.indigo,
+      body: Column(
+        children: [
+          Card(
+            margin: const EdgeInsets.all(16),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: _pnrController,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: const InputDecoration(
+                      labelText: 'PNR Kodu',
+                      hintText: 'Örn: 72J32N',
+                      prefixIcon: Icon(Icons.confirmation_number_outlined),
+                      border: OutlineInputBorder(),
+                    ),
+                    onSubmitted: (_) => _sorgula(),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _soyadController,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                      labelText: 'Yolcu Soyadı (İsteğe bağlı)',
+                      prefixIcon: Icon(Icons.person_outline),
+                      border: OutlineInputBorder(),
+                    ),
+                    onSubmitted: (_) => _sorgula(),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: _yukleniyor ? null : _sorgula,
+                    icon: const Icon(Icons.search),
+                    label: const Text('Bilet Sorgula'),
+                  ),
+                ],
               ),
-              SizedBox(height: 12),
-              Text(
-                'Henüz aktif biletiniz bulunmuyor',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              SizedBox(height: 6),
-              Text(
-                'Satın aldığınız biletler ve PNR sorgulama ekranı 7. haftada burada listelenecek.',
+            ),
+          ),
+          if (_yukleniyor)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: CircularProgressIndicator(),
+            )
+          else if (_hataMesaji != null)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                _hataMesaji!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
                 textAlign: TextAlign.center,
               ),
-            ],
-          ),
-        ),
+            )
+          else if (_sorgulandi && _biletler.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Text('Bu PNR koduna ait bilet bulunamadı.'),
+              )
+            else
+              Expanded(
+                child: ListView.builder(
+                  itemCount: _biletler.length,
+                  itemBuilder: (context, index) {
+                    final bilet = _biletler[index];
+                    final iptal = bilet.durum == BiletDurumu.iptal;
+                    return Card(
+                      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Chip(
+                                  label: Text(
+                                    bilet.pnrKodu,
+                                    style: const TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Chip(label: Text(bilet.durum.gorunenAd)),
+                                const Spacer(),
+                                Text(
+                                  '${bilet.ucret.toStringAsFixed(0)} TL',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              '${bilet.sefer.kalkisSehirAd} → ${bilet.sefer.varisSehirAd}',
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              '${bilet.sefer.firmaAd} · ${_tarihSaat(bilet.sefer.kalkisZamani)}',
+                            ),
+                            const Divider(height: 20),
+                            Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 6,
+                                  backgroundColor: KoltukRenkleri.cinsiyet(bilet.cinsiyet),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    '${bilet.yolcuAdSoyad} · Koltuk ${bilet.koltukNo} (${bilet.cinsiyet.gorunenAd})',
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (bilet.iptalEdilebilir && !iptal) ...[
+                              const SizedBox(height: 12),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: OutlinedButton.icon(
+                                  onPressed: () => _iptalEt(bilet),
+                                  icon: const Icon(Icons.cancel_outlined),
+                                  label: const Text('Bileti İptal Et'),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+        ],
       ),
     );
   }
@@ -181,7 +425,9 @@ class UygulamaMenusu extends StatelessWidget {
 }
 
 class SeferAramaSayfasi extends StatefulWidget {
-  const SeferAramaSayfasi({super.key});
+  final ApiServisi? apiServisi;
+
+  const SeferAramaSayfasi({super.key, this.apiServisi});
 
   @override
   State<SeferAramaSayfasi> createState() => _SeferAramaSayfasiState();
@@ -191,7 +437,6 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
   String _kalkis = 'Ankara';
   String _varis = 'İstanbul';
 
-  // Kalkış ve varış aynı şehir olamaz (web tarafındaki kural)
   bool get _aramaYapilabilir => _kalkis != _varis;
 
   static const _gunAdlari = [
@@ -204,11 +449,9 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
     'Pazar',
   ];
 
-  // Başlangıçta bugünün tarihi (saat bilgisi olmadan)
   DateTime _secilenTarih = DateUtils.dateOnly(DateTime.now());
   String _secilenEtiket = 'Bugün';
 
-  // 05.11.2026 biçiminde tarih metni
   String _tarihMetni(DateTime tarih) {
     final gun = tarih.day.toString().padLeft(2, '0');
     final ay = tarih.month.toString().padLeft(2, '0');
@@ -229,7 +472,6 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
     );
   }
 
-  // Kalkış ya da varış şehrini 81 il arasından seçtiren açılır liste
   Widget _sehirSecimi({required bool kalkisMi}) {
     return DropdownButton<String>(
       key: ValueKey(kalkisMi ? 'kalkisSecimi' : 'varisSecimi'),
@@ -238,7 +480,6 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
       isDense: true,
       menuMaxHeight: 400,
       underline: const SizedBox.shrink(),
-      // Kapalıyken seçili şehir kalın, açılan listede normal yazılır
       selectedItemBuilder: (context) => [
         for (final sehir in sehirler)
           Text(
@@ -254,7 +495,6 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
     );
   }
 
-  // Açılır listeden seçilen şehri kaydeder ve kullanıcıya bildirir
   void _sehirSec(String? secilen, {required bool kalkisMi}) {
     if (secilen == null) return;
 
@@ -275,7 +515,6 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
     );
   }
 
-  // Seçilen tarihi kaydeder ve kullanıcıya bildirir
   void _tarihiSec(DateTime tarih, String etiket) {
     setState(() {
       _secilenTarih = tarih;
@@ -289,13 +528,11 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
     );
   }
 
-  // Tarihi gün sayısı ekleyerek güncelleyen fonksiyon
   void _tarihAyarla(int gunEkle, String etiket) {
     final bugun = DateUtils.dateOnly(DateTime.now());
     _tarihiSec(DateUtils.addDaysToDate(bugun, gunEkle), etiket);
   }
 
-  // Takvimden bugünden 90 gün sonrasına kadar bir tarih seçtirir
   Future<void> _takvimdenSec() async {
     final bugun = DateUtils.dateOnly(DateTime.now());
     final yarin = DateUtils.addDaysToDate(bugun, 1);
@@ -327,6 +564,7 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
           kalkisSehir: _kalkis,
           varisSehir: _varis,
           tarih: _secilenTarih,
+          apiServisi: widget.apiServisi,
         ),
       ),
     );
@@ -368,7 +606,6 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
                 padding: const EdgeInsets.all(16.0),
                 child: Column(
                   children: [
-                    // Kalkış Noktası
                     Container(
                       decoration: BoxDecoration(
                         border: Border.all(color: Colors.grey.shade300),
@@ -392,7 +629,6 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    // Varış Noktası
                     Container(
                       decoration: BoxDecoration(
                         border: Border.all(color: Colors.grey.shade300),
@@ -425,7 +661,6 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
                         ),
                       ),
                     const SizedBox(height: 16),
-                    // Tarih Seçim Butonları (Bugün / Yarın)
                     Row(
                       children: [
                         Expanded(
@@ -464,7 +699,6 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    // Takvimden başka bir tarih seçimi
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton.icon(
@@ -474,7 +708,6 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    // Seçilen Tarihin Ekranda Gösterildiği Kısım
                     Container(
                       padding: const EdgeInsets.symmetric(
                         vertical: 8,
@@ -506,7 +739,6 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    // Sefer Ara Butonu
                     SizedBox(
                       width: double.infinity,
                       height: 50,
@@ -516,7 +748,6 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
                           'Otobüs Bileti Bul',
                           style: TextStyle(fontSize: 16),
                         ),
-                        // Kural sağlanmıyorsa buton pasif olur
                         onPressed: _aramaYapilabilir ? _seferAra : null,
                       ),
                     ),

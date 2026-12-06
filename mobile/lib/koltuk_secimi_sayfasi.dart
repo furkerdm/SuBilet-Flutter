@@ -3,28 +3,25 @@ import 'package:flutter/material.dart';
 import 'models/enumlar.dart';
 import 'models/koltuk_plani.dart';
 import 'models/sefer.dart';
+import 'services/api_servisi.dart';
 import 'yolcu_bilgileri_sayfasi.dart';
 import 'widgets/koltuk_dugmesi.dart';
 import 'widgets/sefer_karti.dart';
 
 class KoltukSecimiSayfasi extends StatefulWidget {
-  /// Bir satın almada seçilebilecek en fazla koltuk (web ile aynı)
   static const enFazlaKoltuk = 5;
 
   final Sefer sefer;
-
-  /// Otobüsün koltuk sayısı; verilmezse düzene göre örnek (2+1: 41, 2+2: 46)
   final int? koltukSayisi;
-
-  /// Satılmış koltuklar (koltuk no → yolcunun cinsiyeti). Verilmezse örnek
-  /// veri kullanılır; 7. haftada sunucudan gelecek.
   final Map<int, Cinsiyet>? doluKoltuklar;
+  final ApiServisi? apiServisi;
 
   const KoltukSecimiSayfasi({
     super.key,
     required this.sefer,
     this.koltukSayisi,
     this.doluKoltuklar,
+    this.apiServisi,
   });
 
   @override
@@ -35,18 +32,43 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
   late final KoltukPlani _plan = KoltukPlani(
     widget.sefer.koltukDuzeni,
     widget.koltukSayisi ??
+        widget.sefer.koltukSayisi ??
         (widget.sefer.koltukDuzeni == KoltukDuzeni.ikiArtiBir ? 41 : 46),
   );
 
-  late final Map<int, Cinsiyet> _doluKoltuklar =
+  late Map<int, Cinsiyet> _doluKoltuklar =
       widget.doluKoltuklar ?? _ornekDoluKoltuklar();
+  bool _yukleniyor = false;
 
-  /// Kullanıcının seçtiği koltuklar: koltuk no → yolcunun cinsiyeti
   final Map<int, Cinsiyet> _secimler = {};
 
   List<int> get _seciliKoltuklar => _secimler.keys.toList()..sort();
 
-  // API bağlanana kadar her sefer için aynı kalan örnek dolu koltuklar
+  @override
+  void initState() {
+    super.initState();
+    if (widget.doluKoltuklar == null && widget.apiServisi != null) {
+      _koltuklariYukle();
+    }
+  }
+
+  Future<void> _koltuklariYukle() async {
+    setState(() => _yukleniyor = true);
+    try {
+      final dolu = await widget.apiServisi!.doluKoltuklariGetir(widget.sefer.id);
+      if (!mounted) return;
+      setState(() {
+        _doluKoltuklar = dolu;
+        _secimler.removeWhere((no, _) => _doluKoltuklar.containsKey(no));
+        _yukleniyor = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _yukleniyor = false);
+      _bildir(e.toString());
+    }
+  }
+
   Map<int, Cinsiyet> _ornekDoluKoltuklar() {
     final id = widget.sefer.id;
     return {
@@ -57,7 +79,6 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
   }
 
   Future<void> _koltugaDokun(int no) async {
-    // Seçili koltuğa yeniden dokunulunca seçim kaldırılır
     if (_secimler.containsKey(no)) {
       setState(() => _secimler.remove(no));
       return;
@@ -66,7 +87,7 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
     if (_secimler.length >= KoltukSecimiSayfasi.enFazlaKoltuk) {
       _bildir(
         'Bir seferde en fazla ${KoltukSecimiSayfasi.enFazlaKoltuk} '
-        'koltuk seçebilirsiniz.',
+            'koltuk seçebilirsiniz.',
       );
       return;
     }
@@ -74,8 +95,6 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
     final cinsiyet = await _cinsiyetSor(no);
     if (cinsiyet == null || !mounted) return;
 
-    // Yan koltuk kuralı: yan koltuk başka cinsiyetten bir yolcuya satılmışsa
-    // bu koltuk seçilemez
     final yan = _plan.yanKoltuk(no);
     final yandaki = yan == null ? null : _doluKoltuklar[yan];
     if (yan != null && yandaki != null && yandaki != cinsiyet) {
@@ -130,8 +149,8 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
         title: const Text('Bu koltuk seçilemez'),
         content: Text(
           'Yanındaki $yan numaralı koltukta $yolcu yolcu seyahat ediyor. '
-          '$no numaralı koltuğu yalnızca $yolcu yolcu alabilir; '
-          'farklı bir koltuk seçin.',
+              '$no numaralı koltuğu yalnızca $yolcu yolcu alabilir; '
+              'farklı bir koltuk seçin.',
         ),
         actions: [
           TextButton(
@@ -159,12 +178,12 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
         builder: (context) => YolcuBilgileriSayfasi(
           sefer: widget.sefer,
           koltuklar: Map.of(_secimler),
+          apiServisi: widget.apiServisi,
         ),
       ),
     );
   }
 
-  // Koltuk renklerinin açıklaması
   Widget _lejant() {
     Widget oge(Color zemin, String metin, {Color? kenar}) {
       return Row(
@@ -213,8 +232,6 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
     );
   }
 
-  // Otobüsün üstten görünüşü: ön tarafı yukarıda, koridor ortada
-// Otobüsün üstten görünüşü: ön cam kavisi, şoför mahalli, kapı girişi ve koridor
   Widget _otobus() {
     final renkler = Theme.of(context).colorScheme;
 
@@ -241,7 +258,6 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Ön cam ve koltuk düzeni etiketi
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
@@ -265,7 +281,6 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
               ),
             ),
             const SizedBox(height: 12),
-            // Şoför mahalli ve ön kapı göstergesi
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -309,13 +324,11 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
               padding: EdgeInsets.symmetric(vertical: 10),
               child: Divider(height: 1, thickness: 1.5),
             ),
-            // Koltuk sıraları ve orta koridor
             Column(
               mainAxisSize: MainAxisSize.min,
               spacing: 8,
               children: [
                 for (var i = 0; i < _plan.siralar.length; i++) ...[
-                  // Otobüsün tam ortasında orta kapı ayracı
                   if (i == (_plan.siralar.length / 2).floor())
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -363,7 +376,7 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
       ),
     );
   }
-  // Ekranın altındaki seçim özeti: seçilen koltuklar, toplam ve devam düğmesi
+
   Widget _secimCubugu() {
     final renkler = Theme.of(context).colorScheme;
     final secili = _seciliKoltuklar;
@@ -383,7 +396,7 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
               if (secili.isEmpty)
                 Text(
                   'Haritadan en fazla ${KoltukSecimiSayfasi.enFazlaKoltuk} '
-                  'koltuk seçebilirsiniz.',
+                      'koltuk seçebilirsiniz.',
                   style: TextStyle(color: renkler.onSurfaceVariant),
                 )
               else
@@ -444,7 +457,9 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
         backgroundColor: Colors.indigo,
         foregroundColor: Colors.white,
       ),
-      body: ListView(
+      body: _yukleniyor
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
         padding: const EdgeInsets.only(bottom: 16),
         children: [
           SeferKarti(sefer: sefer),

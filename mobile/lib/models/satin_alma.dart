@@ -6,17 +6,23 @@ import 'yolcu_bilgisi.dart';
 class SatinAlmaIstegi {
   final int seferId;
   final String kartSonDortHane;
+  final String iletisimEposta;
+  final String iletisimTelefon;
   final List<YolcuBilgisi> yolcular;
 
   const SatinAlmaIstegi({
     required this.seferId,
     required this.kartSonDortHane,
+    required this.iletisimEposta,
+    required this.iletisimTelefon,
     required this.yolcular,
   });
 
   Map<String, dynamic> toJson() => {
     'seferId': seferId,
     'kartSonDortHane': kartSonDortHane,
+    'iletisimEposta': iletisimEposta.trim(),
+    'iletisimTelefon': iletisimTelefon.trim(),
     'yolcular': [for (final y in yolcular) y.toJson()],
   };
 }

@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'koltuk_secimi_sayfasi.dart';
 import 'models/enumlar.dart';
 import 'models/sefer.dart';
+import 'services/api_servisi.dart';
 import 'widgets/sefer_karti.dart';
 
-// Sefer listesindeki sıralama seçenekleri
 enum SeferSiralamasi {
   kalkisSaati('Kalkış saati'),
   fiyatArtan('En düşük fiyat'),
@@ -18,9 +18,8 @@ class SeferListesiSayfasi extends StatefulWidget {
   final String kalkisSehir;
   final String varisSehir;
   final DateTime tarih;
-
-  // Verilmezse örnek seferler gösterilir (6. haftada API'den gelecek)
   final List<Sefer>? seferler;
+  final ApiServisi? apiServisi;
 
   const SeferListesiSayfasi({
     super.key,
@@ -28,6 +27,7 @@ class SeferListesiSayfasi extends StatefulWidget {
     required this.varisSehir,
     required this.tarih,
     this.seferler,
+    this.apiServisi,
   });
 
   @override
@@ -35,18 +35,50 @@ class SeferListesiSayfasi extends StatefulWidget {
 }
 
 class _SeferListesiSayfasiState extends State<SeferListesiSayfasi> {
-  late final List<Sefer> _seferler = widget.seferler ?? _ornekSeferleriUret();
+  late List<Sefer> _seferler = widget.seferler ?? _ornekSeferleriUret();
+  bool _yukleniyor = false;
+  String? _hataMesaji;
   SeferSiralamasi _siralama = SeferSiralamasi.kalkisSaati;
-
-  // null ise tüm firmalar gösterilir
   int? _seciliFirmaId;
 
-  // Listede seferi olan firmalar (firma no → ad), ada göre sıralı
-  late final List<MapEntry<int, String>> _firmalar = {
+  List<MapEntry<int, String>> get _firmalar => ({
     for (final s in _seferler) s.firmaId: s.firmaAd,
-  }.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
+  }.entries.toList()
+    ..sort((a, b) => a.value.compareTo(b.value)));
 
-  // Seçili firmaya ve sıralamaya göre ekranda gösterilecek seferler
+  @override
+  void initState() {
+    super.initState();
+    if (widget.seferler == null && widget.apiServisi != null) {
+      _seferleriYukle();
+    }
+  }
+
+  Future<void> _seferleriYukle() async {
+    setState(() {
+      _yukleniyor = true;
+      _hataMesaji = null;
+    });
+    try {
+      final liste = await widget.apiServisi!.seferleriAra(
+        kalkisSehir: widget.kalkisSehir,
+        varisSehir: widget.varisSehir,
+        tarih: widget.tarih,
+      );
+      if (!mounted) return;
+      setState(() {
+        _seferler = liste;
+        _yukleniyor = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _hataMesaji = e.toString();
+        _yukleniyor = false;
+      });
+    }
+  }
+
   List<Sefer> get _gosterilenSeferler {
     final liste = _seciliFirmaId == null
         ? [..._seferler]
@@ -57,25 +89,22 @@ class _SeferListesiSayfasiState extends State<SeferListesiSayfasi> {
         SeferSiralamasi.fiyatArtan => a.fiyat.compareTo(b.fiyat),
         SeferSiralamasi.fiyatAzalan => b.fiyat.compareTo(a.fiyat),
       };
-      // Eşitlikte erken kalkan sefer önce gelir
       return sonuc != 0 ? sonuc : a.kalkisZamani.compareTo(b.kalkisZamani);
     });
     return liste;
   }
 
-  // API bağlanana kadar kullanılan örnek veri; firmalar web projesindeki
-  // başlangıç verisiyle aynıdır.
   List<Sefer> _ornekSeferleriUret() {
     Sefer sefer(
-      int id,
-      int firmaId,
-      String firmaAd,
-      KoltukDuzeni koltukDuzeni,
-      int saat,
-      int dakika,
-      int sureDakika,
-      double fiyat,
-    ) {
+        int id,
+        int firmaId,
+        String firmaAd,
+        KoltukDuzeni koltukDuzeni,
+        int saat,
+        int dakika,
+        int sureDakika,
+        double fiyat,
+        ) {
       final tarih = widget.tarih;
       final kalkis = DateTime(tarih.year, tarih.month, tarih.day, saat, dakika);
       return Sefer(
@@ -100,7 +129,6 @@ class _SeferListesiSayfasiState extends State<SeferListesiSayfasi> {
     const ikiArtiBir = KoltukDuzeni.ikiArtiBir;
     const ikiArtiIki = KoltukDuzeni.ikiArtiIki;
 
-    // id, firma no ve adı, koltuk düzeni, kalkış saati ve dakikası, süre (dk), fiyat
     return [
       sefer(1, 1, anadolu, ikiArtiBir, 9, 30, 330, 450),
       sefer(2, 2, ege, ikiArtiIki, 13, 0, 330, 480),
@@ -110,7 +138,6 @@ class _SeferListesiSayfasiState extends State<SeferListesiSayfasi> {
     ];
   }
 
-  // Aramaya uygun sefer yoksa gösterilen ekran
   Widget _bosDurum() {
     final renkler = Theme.of(context).colorScheme;
 
@@ -133,7 +160,7 @@ class _SeferListesiSayfasiState extends State<SeferListesiSayfasi> {
             const SizedBox(height: 8),
             Text(
               'Seçtiğiniz tarihte bu güzergâhta sefer yok. '
-              'Farklı bir tarih ya da güzergâh deneyin.',
+                  'Farklı bir tarih ya da güzergâh deneyin.',
               textAlign: TextAlign.center,
               style: TextStyle(color: renkler.onSurfaceVariant),
             ),
@@ -149,7 +176,6 @@ class _SeferListesiSayfasiState extends State<SeferListesiSayfasi> {
     );
   }
 
-  // Firma filtresi; tek firmalı listede gösterilmez
   Widget _firmaFiltresi() {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -166,7 +192,6 @@ class _SeferListesiSayfasiState extends State<SeferListesiSayfasi> {
             ChoiceChip(
               label: Text(firma.value),
               selected: _seciliFirmaId == firma.key,
-              // Seçili firmaya yeniden dokunulursa filtre kaldırılır
               onSelected: (secildi) =>
                   setState(() => _seciliFirmaId = secildi ? firma.key : null),
             ),
@@ -176,7 +201,6 @@ class _SeferListesiSayfasiState extends State<SeferListesiSayfasi> {
     );
   }
 
-  // Sefer sayısı ve sıralama seçimi
   Widget _siralamaCubugu(int seferSayisi) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
@@ -220,36 +244,58 @@ class _SeferListesiSayfasiState extends State<SeferListesiSayfasi> {
         backgroundColor: Colors.indigo,
         foregroundColor: Colors.white,
       ),
-      body: _seferler.isEmpty
+      body: _yukleniyor
+          ? const Center(child: CircularProgressIndicator())
+          : _hataMesaji != null
+          ? Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_hataMesaji!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: _seferleriYukle,
+                child: const Text('Tekrar Dene'),
+              ),
+            ],
+          ),
+        ),
+      )
+          : _seferler.isEmpty
           ? _bosDurum()
           : Column(
-              children: [
-                if (_firmalar.length > 1) _firmaFiltresi(),
-                _siralamaCubugu(seferler.length),
-                Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    itemCount: seferler.length,
-                    itemBuilder: (context, index) {
-                      final sefer = seferler[index];
-                      return SeferKarti(
-                        sefer: sefer,
-                        onTap: () async {
-                          ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                          await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) =>
-                                  KoltukSecimiSayfasi(sefer: sefer),
-                            ),
-                          );
-                        },
-                      );
-                    },
-                  ),
-                ),
-              ],
+        children: [
+          if (_firmalar.length > 1) _firmaFiltresi(),
+          _siralamaCubugu(seferler.length),
+          Expanded(
+            child: ListView.builder(
+              padding: const EdgeInsets.only(bottom: 12),
+              itemCount: seferler.length,
+              itemBuilder: (context, index) {
+                final sefer = seferler[index];
+                return SeferKarti(
+                  sefer: sefer,
+                  onTap: () async {
+                    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => KoltukSecimiSayfasi(
+                          sefer: sefer,
+                          koltukSayisi: sefer.koltukSayisi,
+                          apiServisi: widget.apiServisi,
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
             ),
+          ),
+        ],
+      ),
     );
   }
 }
