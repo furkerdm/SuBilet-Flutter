@@ -117,8 +117,9 @@ class _BiletlerimYerTutucuState extends State<_BiletlerimYerTutucu> {
   Future<void> _sorgula() async {
     FocusScope.of(context).unfocus();
     final pnr = _pnrController.text.trim();
-    if (pnr.isEmpty) {
-      setState(() => _hataMesaji = 'Lütfen PNR kodunu girin.');
+    final soyad = _soyadController.text.trim();
+    if (pnr.isEmpty || soyad.isEmpty) {
+      setState(() => _hataMesaji = 'PNR kodunu ve yolcunun soyadını girin.');
       return;
     }
 
@@ -132,7 +133,7 @@ class _BiletlerimYerTutucuState extends State<_BiletlerimYerTutucu> {
       final api = widget.apiServisi ?? ApiServisi();
       final sonuc = await api.pnrIleSorgula(
         pnrKodu: pnr,
-        soyad: _soyadController.text,
+        soyad: soyad,
       );
       if (!mounted) return;
       setState(() {
@@ -180,7 +181,7 @@ class _BiletlerimYerTutucuState extends State<_BiletlerimYerTutucu> {
     setState(() => _yukleniyor = true);
     try {
       final api = widget.apiServisi ?? ApiServisi();
-      await api.biletIptalEt(bilet.pnrKodu);
+      await api.biletIptalEt(bilet.id);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('${bilet.pnrKodu} kodlu bilet iptal edildi.')),
@@ -238,7 +239,7 @@ class _BiletlerimYerTutucuState extends State<_BiletlerimYerTutucu> {
                     controller: _soyadController,
                     textCapitalization: TextCapitalization.words,
                     decoration: const InputDecoration(
-                      labelText: 'Yolcu Soyadı (İsteğe bağlı)',
+                      labelText: 'Yolcu Soyadı',
                       prefixIcon: Icon(Icons.person_outline),
                       border: OutlineInputBorder(),
                     ),
