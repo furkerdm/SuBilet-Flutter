@@ -81,12 +81,12 @@ class BiletOnayDiyalogu extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              '${sefer.kalkisSehirAdi} → ${sefer.varisSehirAdi}',
+              '${sefer.kalkisSehirAd} → ${sefer.varisSehirAd}',
               style: yaziStili.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
             ),
-            Text(sefer.firmaAdi),
+            Text(sefer.firmaAd),
             Text(_tarihSaat(sefer.kalkisZamani)),
             const SizedBox(height: 12),
             for (final bilet in sonuc.biletler) _PnrSatiri(bilet: bilet),
