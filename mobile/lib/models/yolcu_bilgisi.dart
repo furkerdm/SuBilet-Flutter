@@ -15,6 +15,15 @@ class YolcuBilgisi {
     required this.soyad,
   });
 
+  /// `POST /api/biletler` isteğindeki bir yolcu (alan adları API ile aynı)
+  Map<String, dynamic> toJson() => {
+    'koltukNo': koltukNo,
+    'cinsiyet': cinsiyet.deger,
+    'yolcuAd': ad.trim(),
+    'yolcuSoyad': soyad.trim(),
+    'tcKimlikNo': tcKimlikNo.trim(),
+  };
+
   /// T.C. Kimlik Numarası doğrulaması (11 hane, 0 ile başlayamaz, 10. ve 11. hane kuralı)
   static String? tcKimlikHatasi(String? deger) {
     final tc = (deger ?? '').trim();
