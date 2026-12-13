@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -284,6 +285,8 @@ class ApiServisi {
       rethrow;
     } on SocketException {
       throw const ApiHatasi('Sunucuya bağlanılamadı. Ağ bağlantınızı kontrol edin.');
+    } on TimeoutException {
+      throw const ApiHatasi('Sunucu zamanında yanıt vermedi. Lütfen tekrar deneyin.');
     } catch (e) {
       throw ApiHatasi('Beklenmeyen bir hata oluştu: $e');
     }
