@@ -128,6 +128,20 @@ void main() {
     );
   });
 
+  testWidgets('Dar ekranda ve büyük yazıda arama formu taşmaz', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+
+    await tester.pumpWidget(const SuBiletApp());
+    await sehirSec(tester, 'varisSecimi', 'Ankara');
+
+    expect(find.text('Kalkış ve varış noktası aynı olamaz.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Takvim butonu Türkçe tarih seçiciyi açar', (tester) async {
     await tester.pumpWidget(const SuBiletApp());
     await tester.tap(find.text('Takvimden Tarih Seç'));

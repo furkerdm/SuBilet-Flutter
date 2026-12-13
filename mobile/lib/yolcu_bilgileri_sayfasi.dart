@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'models/enumlar.dart';
+import 'models/iletisim_dogrulama.dart';
 import 'models/sefer.dart';
 import 'models/yolcu_bilgisi.dart';
 import 'odeme_sayfasi.dart';
@@ -153,9 +154,8 @@ class _YolcuBilgileriSayfasiState extends State<YolcuBilgileriSayfasi> {
                       prefixIcon: Icon(Icons.person_outline),
                       border: OutlineInputBorder(),
                     ),
-                    validator: (d) => (d == null || d.trim().isEmpty)
-                        ? 'Ad alanını girin.'
-                        : null,
+                    validator: (d) =>
+                        IletisimDogrulama.yolcuAdiHatasi(d, 'Ad'),
                   ),
                 ),
                 Expanded(
@@ -168,9 +168,8 @@ class _YolcuBilgileriSayfasiState extends State<YolcuBilgileriSayfasi> {
                       labelText: 'Soyad',
                       border: OutlineInputBorder(),
                     ),
-                    validator: (d) => (d == null || d.trim().isEmpty)
-                        ? 'Soyad alanını girin.'
-                        : null,
+                    validator: (d) =>
+                        IletisimDogrulama.yolcuAdiHatasi(d, 'Soyad'),
                   ),
                 ),
               ],
@@ -205,16 +204,7 @@ class _YolcuBilgileriSayfasiState extends State<YolcuBilgileriSayfasi> {
                 prefixIcon: Icon(Icons.email_outlined),
                 border: OutlineInputBorder(),
               ),
-              validator: (d) {
-                if (d == null || d.trim().isEmpty) {
-                  return 'E-posta adresini girin.';
-                }
-                final regex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
-                if (!regex.hasMatch(d.trim())) {
-                  return 'Geçerli bir e-posta adresi girin.';
-                }
-                return null;
-              },
+              validator: IletisimDogrulama.epostaHatasi,
             ),
             TextFormField(
               key: const ValueKey('yolcuTelefon'),
@@ -231,13 +221,7 @@ class _YolcuBilgileriSayfasiState extends State<YolcuBilgileriSayfasi> {
                 prefixIcon: Icon(Icons.phone_outlined),
                 border: OutlineInputBorder(),
               ),
-              validator: (d) {
-                final rakamlar = (d ?? '').replaceAll(RegExp(r'\D'), '');
-                if (rakamlar.length < 10 || rakamlar.length > 11) {
-                  return 'Geçerli bir telefon numarası girin (10 veya 11 hane).';
-                }
-                return null;
-              },
+              validator: IletisimDogrulama.cepTelefonuHatasi,
             ),
           ],
         ),

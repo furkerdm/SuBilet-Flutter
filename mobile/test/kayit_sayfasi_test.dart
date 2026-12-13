@@ -1,7 +1,16 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:mobile/kayit_sayfasi.dart';
+import 'package:mobile/services/api_servisi.dart';
+import 'package:mobile/services/oturum_saglayici.dart';
 
 const sozlesmeHatasi = 'Kayıt olmak için üyelik sözleşmesini onaylamalısınız.';
 
@@ -65,7 +74,35 @@ void main() {
   });
 
   testWidgets('Sözleşme onaylanınca kayıt tamamlanır', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: KayitSayfasi()));
+    FlutterSecureStorage.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({});
+
+    Map<String, dynamic>? istek;
+    final oturum = OturumSaglayici(
+      apiServisi: ApiServisi(
+        baseUrl: 'http://test.local',
+        client: MockClient((i) async {
+          expect(i.url.path, '/api/hesap/kayit');
+          istek = jsonDecode(i.body) as Map<String, dynamic>;
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'token': 'deneme-token',
+                'gecerlilikBitisi': '2026-12-31T00:00:00Z',
+                'kullanici': {'id': '1', 'ad': 'Semih', 'soyad': 'Takılan'},
+              }),
+            ),
+            201,
+          );
+        }),
+      ),
+    );
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: oturum,
+        child: const MaterialApp(home: KayitSayfasi()),
+      ),
+    );
     await alanlariDoldur(tester);
 
     final onay = find.byType(CheckboxListTile);
@@ -73,6 +110,10 @@ void main() {
     await tester.tap(onay);
     await kayitOlaBas(tester);
 
+    await tester.pump();
+
+    expect(istek!['telefon'], '5321234567');
+    expect(oturum.girisYapildiMi, isTrue);
     expect(find.text(sozlesmeHatasi), findsNothing);
     expect(find.text('Kayıt başarılı! Hoş geldin Semih'), findsOneWidget);
   });

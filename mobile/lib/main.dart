@@ -844,6 +844,8 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
 
   @override
   Widget build(BuildContext context) {
+    final girisYapildi = context.watch<OturumSaglayici>().girisYapildiMi;
+
     return Scaffold(
       backgroundColor: Colors.grey.shade100,
       drawer: const UygulamaMenusu(),
@@ -853,16 +855,18 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
         foregroundColor: Colors.white,
         centerTitle: true,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.account_circle),
-            tooltip: 'Giriş Yap',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const GirisSayfasi()),
-              );
-            },
-          ),
+          // Giriş yapan kullanıcıya yeniden giriş ekranı açılmaz
+          if (!girisYapildi)
+            IconButton(
+              icon: const Icon(Icons.account_circle),
+              tooltip: 'Giriş Yap',
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const GirisSayfasi()),
+                );
+              },
+            ),
         ],
       ),
       body: SingleChildScrollView(
@@ -923,10 +927,12 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
                               color: Theme.of(context).colorScheme.error,
                             ),
                             const SizedBox(width: 6),
-                            Text(
-                              'Kalkış ve varış noktası aynı olamaz.',
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
+                            Expanded(
+                              child: Text(
+                                'Kalkış ve varış noktası aynı olamaz.',
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
                               ),
                             ),
                           ],
@@ -999,12 +1005,14 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
                             color: Colors.indigo,
                           ),
                           const SizedBox(width: 8),
-                          Text(
-                            'Seyahat Tarihi: ${_tarihMetni(_secilenTarih)} ($_secilenEtiket)',
-                            style: TextStyle(
-                              color: Colors.grey.shade800,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 14,
+                          // Dar ekranda ya da büyük yazıda alt satıra geçer, taşmaz
+                          Flexible(
+                            child: Text(
+                              'Seyahat Tarihi: ${_tarihMetni(_secilenTarih)} ($_secilenEtiket)',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                              ),
                             ),
                           ),
                         ],
