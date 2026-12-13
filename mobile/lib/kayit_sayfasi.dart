@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'giris_sayfasi.dart';
+import 'models/iletisim_dogrulama.dart';
 import 'services/oturum_saglayici.dart';
 import 'widgets/sozlesme_onayi.dart';
 
@@ -93,7 +94,7 @@ class _KayitSayfasiState extends State<KayitSayfasi> {
                   prefixIcon: Icon(Icons.person_outline),
                   border: OutlineInputBorder(),
                 ),
-                validator: (d) => (d == null || d.trim().isEmpty) ? 'Ad alanı boş bırakılamaz.' : null,
+                validator: (d) => IletisimDogrulama.adHatasi(d, 'Ad'),
               ),
               const SizedBox(height: 12),
               TextFormField(
@@ -104,7 +105,7 @@ class _KayitSayfasiState extends State<KayitSayfasi> {
                   prefixIcon: Icon(Icons.person),
                   border: OutlineInputBorder(),
                 ),
-                validator: (d) => (d == null || d.trim().isEmpty) ? 'Soyad alanı boş bırakılamaz.' : null,
+                validator: (d) => IletisimDogrulama.adHatasi(d, 'Soyad'),
               ),
               const SizedBox(height: 12),
               TextFormField(
@@ -116,12 +117,7 @@ class _KayitSayfasiState extends State<KayitSayfasi> {
                   prefixIcon: Icon(Icons.email_outlined),
                   border: OutlineInputBorder(),
                 ),
-                validator: (d) {
-                  if (d == null || d.trim().isEmpty) return 'E-posta adresi girin.';
-                  final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
-                  if (!emailRegex.hasMatch(d.trim())) return 'Geçerli bir e-posta formatı girin.';
-                  return null;
-                },
+                validator: IletisimDogrulama.epostaHatasi,
               ),
               const SizedBox(height: 12),
               TextFormField(
@@ -134,14 +130,7 @@ class _KayitSayfasiState extends State<KayitSayfasi> {
                   prefixIcon: Icon(Icons.phone_outlined),
                   border: OutlineInputBorder(),
                 ),
-                validator: (d) {
-                  if (d == null || d.trim().isEmpty) return 'Telefon numarası girin.';
-                  final rakamlar = d.replaceAll(RegExp(r'\D'), '');
-                  if (rakamlar.length < 10 || rakamlar.length > 11) {
-                    return 'Geçerli bir telefon numarası girin (10 veya 11 hane).';
-                  }
-                  return null;
-                },
+                validator: IletisimDogrulama.cepTelefonuHatasi,
               ),
               const SizedBox(height: 12),
               TextFormField(
