@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'giris_sayfasi.dart';
+import 'services/oturum_saglayici.dart';
 import 'widgets/sozlesme_onayi.dart';
 
 class KayitSayfasi extends StatefulWidget {
@@ -18,6 +20,7 @@ class _KayitSayfasiState extends State<KayitSayfasi> {
   final _sifreController = TextEditingController();
 
   bool _sifreGizli = true;
+  bool _yukleniyor = false;
 
   @override
   void dispose() {
@@ -29,16 +32,41 @@ class _KayitSayfasiState extends State<KayitSayfasi> {
     super.dispose();
   }
 
-  void _kayitOl() {
+  Future<void> _kayitOl() async {
+    FocusScope.of(context).unfocus();
     final formGecerli = _formKey.currentState!.validate();
     if (!formGecerli) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Kayıt başarılı! Hoş geldin ${_adController.text.trim()}'),
-        backgroundColor: Colors.green,
-      ),
-    );
+    setState(() => _yukleniyor = true);
+    try {
+      await context.read<OturumSaglayici>().kayitOl(
+        ad: _adController.text.trim(),
+        soyad: _soyadController.text.trim(),
+        eposta: _epostaController.text.trim(),
+        telefon: _telefonController.text.trim(),
+        sifre: _sifreController.text,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Kayıt başarılı! Hoş geldin ${_adController.text.trim()}'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      if (Navigator.canPop(context)) {
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _yukleniyor = false);
+    }
   }
 
   @override
@@ -49,7 +77,6 @@ class _KayitSayfasiState extends State<KayitSayfasi> {
         backgroundColor: Colors.indigo,
         foregroundColor: Colors.white,
       ),
-      // Klavye açılınca form taşmasın diye kaydırılabilir; sürükleyince klavye kapanır
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -60,6 +87,7 @@ class _KayitSayfasiState extends State<KayitSayfasi> {
             children: [
               TextFormField(
                 controller: _adController,
+                enabled: !_yukleniyor,
                 decoration: const InputDecoration(
                   labelText: 'Ad',
                   prefixIcon: Icon(Icons.person_outline),
@@ -70,6 +98,7 @@ class _KayitSayfasiState extends State<KayitSayfasi> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _soyadController,
+                enabled: !_yukleniyor,
                 decoration: const InputDecoration(
                   labelText: 'Soyad',
                   prefixIcon: Icon(Icons.person),
@@ -80,6 +109,7 @@ class _KayitSayfasiState extends State<KayitSayfasi> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _epostaController,
+                enabled: !_yukleniyor,
                 keyboardType: TextInputType.emailAddress,
                 decoration: const InputDecoration(
                   labelText: 'E-posta',
@@ -96,6 +126,7 @@ class _KayitSayfasiState extends State<KayitSayfasi> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _telefonController,
+                enabled: !_yukleniyor,
                 keyboardType: TextInputType.phone,
                 decoration: const InputDecoration(
                   labelText: 'Cep Telefonu',
@@ -115,6 +146,7 @@ class _KayitSayfasiState extends State<KayitSayfasi> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _sifreController,
+                enabled: !_yukleniyor,
                 obscureText: _sifreGizli,
                 decoration: InputDecoration(
                   labelText: 'Şifre',
@@ -135,17 +167,18 @@ class _KayitSayfasiState extends State<KayitSayfasi> {
                 },
               ),
               const SizedBox(height: 8),
-              // İşaretlenmeden form doğrulanmaz
               SozlesmeOnayi(),
               const SizedBox(height: 8),
               FilledButton.icon(
-                onPressed: _kayitOl,
+                onPressed: _yukleniyor ? null : _kayitOl,
                 icon: const Icon(Icons.person_add),
-                label: const Text('Kayıt Ol'),
+                label: Text(_yukleniyor ? 'Kaydediliyor...' : 'Kayıt Ol'),
               ),
               const SizedBox(height: 12),
               TextButton(
-                onPressed: () {
+                onPressed: _yukleniyor
+                    ? null
+                    : () {
                   if (Navigator.canPop(context)) {
                     Navigator.pop(context);
                   } else {

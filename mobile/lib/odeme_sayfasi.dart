@@ -12,6 +12,7 @@ import 'widgets/bilet_onay_diyalogu.dart';
 import 'widgets/kart_bicimleyicileri.dart';
 import 'widgets/koltuk_dugmesi.dart';
 import 'widgets/sefer_karti.dart';
+import 'giris_sayfasi.dart';
 
 class OdemeSayfasi extends StatefulWidget {
   final Sefer sefer;
@@ -66,6 +67,14 @@ class _OdemeSayfasiState extends State<OdemeSayfasi> {
   Future<void> _odemeYap() async {
     FocusScope.of(context).unfocus();
     if (!_formAnahtari.currentState!.validate()) return;
+
+    if (widget.apiServisi != null && (widget.apiServisi!.token?.isEmpty ?? true)) {
+      final girisBasarili = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(builder: (_) => const GirisSayfasi()),
+      );
+      if (girisBasarili != true || !mounted) return;
+    }
 
     setState(() => _isleniyor = true);
     final sonDortHane = KartDogrulama.sonDortHane(_kartNumarasi.text);
