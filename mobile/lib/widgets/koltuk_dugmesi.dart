@@ -14,7 +14,7 @@ class KoltukRenkleri {
 
 /// Koltuk haritasındaki tek bir koltuk.
 ///
-/// - Boş: beyaz, dokunulabilir
+/// - Boş: zemin renginde (açık temada beyaz), dokunulabilir
 /// - Dolu: yolcunun cinsiyetine göre mavi (erkek) ya da pembe (kadın), dokunulamaz
 /// - Seçili: yeşil; köşesinde seçilen cinsiyetin harfi (E / K) yazar
 class KoltukDugmesi extends StatelessWidget {
@@ -50,15 +50,16 @@ class KoltukDugmesi extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final renkler = Theme.of(context).colorScheme;
     final dolu = doluCinsiyet != null;
     final secili = seciliCinsiyet != null;
     final zemin = dolu
         ? KoltukRenkleri.cinsiyet(doluCinsiyet!)
         : secili
         ? KoltukRenkleri.secili
-        : Colors.white;
-    final kenar = dolu || secili ? zemin : Colors.blueGrey.shade200;
-    final yazi = dolu || secili ? Colors.white : Colors.indigo.shade900;
+        : renkler.surfaceContainerLowest;
+    final kenar = dolu || secili ? zemin : renkler.outline;
+    final yazi = dolu || secili ? Colors.white : renkler.onSurface;
 
     return Semantics(
       button: !dolu,
