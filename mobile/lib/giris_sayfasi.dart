@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'kayit_sayfasi.dart';
+import 'services/oturum_saglayici.dart';
 
 class GirisSayfasi extends StatefulWidget {
   const GirisSayfasi({super.key});
@@ -13,6 +15,7 @@ class _GirisSayfasiState extends State<GirisSayfasi> {
   final _epostaController = TextEditingController();
   final _sifreController = TextEditingController();
   bool _sifreGizli = true;
+  bool _yukleniyor = false;
 
   @override
   void dispose() {
@@ -21,15 +24,38 @@ class _GirisSayfasiState extends State<GirisSayfasi> {
     super.dispose();
   }
 
-  void _girisYap() {
+  Future<void> _girisYap() async {
+    FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${_epostaController.text.trim()} ile giriş yapılıyor...'),
-        backgroundColor: Colors.indigo,
-      ),
-    );
+    setState(() => _yukleniyor = true);
+    try {
+      final oturum = context.read<OturumSaglayici>();
+      await oturum.girisYap(
+        eposta: _epostaController.text.trim(),
+        sifre: _sifreController.text,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Hoş geldiniz, ${oturum.kullanici?.adSoyad ?? ''}!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      if (Navigator.canPop(context)) {
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _yukleniyor = false);
+    }
   }
 
   @override
@@ -40,7 +66,6 @@ class _GirisSayfasiState extends State<GirisSayfasi> {
         backgroundColor: Colors.indigo,
         foregroundColor: Colors.white,
       ),
-      // Klavye açılınca form taşmasın diye kaydırılabilir; sürükleyince klavye kapanır
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -60,6 +85,7 @@ class _GirisSayfasiState extends State<GirisSayfasi> {
               const SizedBox(height: 24),
               TextFormField(
                 controller: _epostaController,
+                enabled: !_yukleniyor,
                 keyboardType: TextInputType.emailAddress,
                 decoration: const InputDecoration(
                   labelText: 'E-posta',
@@ -76,6 +102,7 @@ class _GirisSayfasiState extends State<GirisSayfasi> {
               const SizedBox(height: 16),
               TextFormField(
                 controller: _sifreController,
+                enabled: !_yukleniyor,
                 obscureText: _sifreGizli,
                 decoration: InputDecoration(
                   labelText: 'Şifre',
@@ -95,16 +122,26 @@ class _GirisSayfasiState extends State<GirisSayfasi> {
               ),
               const SizedBox(height: 20),
               FilledButton(
-                onPressed: _girisYap,
-                child: const Text('Giriş Yap'),
+                onPressed: _yukleniyor ? null : _girisYap,
+                child: _yukleniyor
+                    ? const SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+                    : const Text('Giriş Yap'),
               ),
               const SizedBox(height: 12),
               TextButton(
-                onPressed: () {
-                  Navigator.push(
+                onPressed: _yukleniyor
+                    ? null
+                    : () async {
+                  final kayitOldu = await Navigator.push<bool>(
                     context,
                     MaterialPageRoute(builder: (context) => const KayitSayfasi()),
                   );
+                  if (kayitOldu == true && context.mounted && Navigator.canPop(context)) {
+                    Navigator.pop(context, true);
+                  }
                 },
                 child: const Text('Hesabınız yok mu? Kayıt Olun'),
               ),
