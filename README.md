@@ -16,7 +16,7 @@ Arka uç, ŞuBilet web projesiyle **ortaktır** ve [semihtakilan/SuBilet](https:
 ## Teknolojiler
 
 - **Mobil İstemci:** Flutter 3.x, Dart 3.x, Material 3
-- **Mobil Paketler:** `http`, `shared_preferences`, `flutter_secure_storage`, `provider`, `intl`, `qr_flutter` (ilerleyen haftalarda eklenecek)
+- **Mobil Paketler:** `http`, `shared_preferences`, `flutter_secure_storage`, `provider`, `qr_flutter` (8. haftada)
 - **Arka Uç (web projesiyle ortak):** C# / ASP.NET Core 10 Web API, Swagger / OpenAPI – [semihtakilan/SuBilet](https://github.com/semihtakilan/SuBilet)
 - **Veritabanı & ORM (Arka Uç):** PostgreSQL, Entity Framework Core (Code-First migration)
 - **Kimlik & Yetkilendirme:** JWT (JSON Web Token), Rol Yönetimi (Admin, Yolcu, Ziyaretçi). Firma Yetkilisi rolü yalnızca web sitesinde kullanılır.
@@ -44,18 +44,19 @@ flutter pub get
 
 ### 4. Uygulamayı başlatın
 
-Bir Android emülatör veya fiziksel cihaz bağlıyken:
+Bir Android emülatör, iOS simülatörü veya fiziksel cihaz bağlıyken:
 
 ```bash
-flutter run        # ya da tarayıcıda çalıştırmak için: flutter run -d chrome
+flutter run        # birden fazla cihaz varsa: flutter run -d <cihaz kimliği>
 ```
 
 ### 5. Ortak arka ucu çalıştırın (6. haftadan itibaren)
 
-Uygulama 6. haftadan itibaren verileri ortak Web API'den alır. Arka ucu kurmak için [web deposunun README'sindeki](https://github.com/semihtakilan/SuBilet#kurulum-sıfırdan) adımları izleyin. API, bilgisayarda `http://localhost:5214` adresinde çalışır.
+Uygulama 6. haftadan itibaren verileri ortak Web API'den alır. Arka ucu kurmak için [web deposunun README'sindeki](https://github.com/semihtakilan/SuBilet#kurulum-sıfırdan) adımları izleyin ve `dotnet run --launch-profile https` ile başlatın. Uygulama, bilgisayardaki API'ye `https://localhost:7107` üzerinden bağlanır. Debug derlemede yerel sunucunun geliştirme sertifikası kabul edilir; ayrıca bir ayar gerekmez.
 
-- **Android emülatör:** Bilgisayardaki API'ye `localhost` ile değil, `http://10.0.2.2:5214` ile ulaşılır.
-- **Gerçek cihaz:** Telefon ve bilgisayar aynı ağda olmalı. Arka ucu `dotnet run --urls http://0.0.0.0:5214` ile başlatın ve uygulamada bilgisayarın yerel IP adresini kullanın.
+- **Android emülatör:** Bilgisayardaki API'ye `https://10.0.2.2:7107` ile ulaşılır; uygulama bu adresi kendisi seçer.
+- **iOS simülatörü:** `https://localhost:7107` kullanılır. İlk derlemeden önce CocoaPods kurulu olmalıdır (`brew install cocoapods`).
+- **Gerçek cihaz:** Telefon ve bilgisayar aynı ağda olmalı. Arka ucu `dotnet run --urls https://0.0.0.0:7107` ile başlatın; `lib/services/api_servisi.dart` içinde `gercekCihazKullan` değerini `true`, `yerelIp` değerini bilgisayarın yerel IP adresi yapın.
 
 ## Proje Yapısı
 
@@ -78,13 +79,13 @@ SuBilet-Flutter/
 | Hata / Belirti | Sebep / Çözüm |
 |---|---|
 | `'flutter' is not recognized` | Flutter SDK `bin` dizini ortam değişkenlerindeki (`Path`) listesine eklenmemiş. |
-| `No connected devices found` | Bir Android emülatörü başlatın ya da Chrome'u hedef cihaz olarak seçin (`flutter run -d chrome`). |
+| `No connected devices found` | Bir Android emülatörü ya da iOS simülatörü başlatın (`flutter emulators`). |
 | `RenderFlex overflowed by ... pixels` | Arayüz ekrana sığmıyor; taşan widget'ı `Expanded` ile sarın ya da gövdeye `SingleChildScrollView` ekleyin. |
 | Değişiklikler ekrana yansımıyor | Arayüz durumunu güncelleyen mantığı `setState(() { ... })` bloğu içine alın. |
 | Android derleme hatası (Gradle) | Proje yolunda Türkçe karakter ya da boşluk olmadığından emin olun; `flutter clean` ve `flutter pub get` çalıştırın. |
 | `flutter pub get`: "Try using the Flutter SDK version …" | Flutter sürümünüz projenin istediğinden eski; `flutter upgrade` çalıştırın. |
 | `flutter analyze` çöküyor (`FormatException: Unexpected end of input`) | Proje yolunda Türkçe karakter var (ör. `ŞuBilet`). Yerine `dart analyze` kullanın ya da projeyi Türkçe karakter içermeyen bir klasöre taşıyın. |
-| API'ye bağlanılamıyor (`Connection refused`) | Arka uç çalışmıyor ya da emülatörde `localhost` kullanılmış; adres `http://10.0.2.2:5214` olmalı. |
+| API'ye bağlanılamıyor (`Connection refused`) | Arka uç çalışmıyor ya da HTTP profiliyle başlatılmış; `dotnet run --launch-profile https` kullanın. |
 
 ## Haftalık İlerleme
 
