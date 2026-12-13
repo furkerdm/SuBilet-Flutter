@@ -13,15 +13,16 @@ class KoltukSecimiSayfasi extends StatefulWidget {
 
   final Sefer sefer;
   final int? koltukSayisi;
+  /// Verilirse ilk açılışta sunucudan çekilmez
   final Map<int, Cinsiyet>? doluKoltuklar;
-  final ApiServisi? apiServisi;
+  final ApiServisi apiServisi;
 
   const KoltukSecimiSayfasi({
     super.key,
     required this.sefer,
     this.koltukSayisi,
     this.doluKoltuklar,
-    this.apiServisi,
+    required this.apiServisi,
   });
 
   @override
@@ -36,10 +37,7 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
         (widget.sefer.koltukDuzeni == KoltukDuzeni.ikiArtiBir ? 41 : 46),
   );
 
-  // Sunucuya bağlıyken dolu koltuklar yalnızca API'den gelir; örnek veri
-  // yalnızca API verilmeyen testlerde ve önizlemede kullanılır
-  late Map<int, Cinsiyet> _doluKoltuklar = widget.doluKoltuklar ??
-      (widget.apiServisi != null ? {} : _ornekDoluKoltuklar());
+  late Map<int, Cinsiyet> _doluKoltuklar = widget.doluKoltuklar ?? {};
   bool _yukleniyor = false;
   String? _hataMesaji;
 
@@ -50,7 +48,7 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
   @override
   void initState() {
     super.initState();
-    if (widget.doluKoltuklar == null && widget.apiServisi != null) {
+    if (widget.doluKoltuklar == null) {
       _koltuklariYukle();
     }
   }
@@ -61,13 +59,13 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
       _hataMesaji = null;
     });
     try {
-      final dolu = await widget.apiServisi!.doluKoltuklariGetir(widget.sefer.id);
+      final dolu = await widget.apiServisi.doluKoltuklariGetir(widget.sefer.id);
       if (!mounted) return;
       setState(() {
         _doluKoltuklar = dolu;
-        _secimler.removeWhere((no, _) => _doluKoltuklar.containsKey(no));
         _yukleniyor = false;
       });
+      _gecersizSecimleriKaldir();
     } catch (e) {
       if (!mounted) return;
       // Dolu koltuklar bilinmeden seçim yaptırılmaz
@@ -76,6 +74,24 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
         _hataMesaji = e.toString();
       });
     }
+  }
+
+  // Harita yenilenince bu arada satılan ya da yanına karşı cinsten yolcu
+  // oturan koltukların seçimi kaldırılır ve kullanıcıya söylenir
+  void _gecersizSecimleriKaldir() {
+    final gecersiz = _seciliKoltuklar.where((no) {
+      final yan = _plan.yanKoltuk(no);
+      final yandaki = yan == null ? null : _doluKoltuklar[yan];
+      return _doluKoltuklar.containsKey(no) ||
+          (yandaki != null && yandaki != _secimler[no]);
+    }).toList();
+    if (gecersiz.isEmpty) return;
+
+    setState(() => gecersiz.forEach(_secimler.remove));
+    _bildir(
+      '${gecersiz.join(', ')} numaralı koltuk artık seçilemiyor. '
+      'Lütfen başka bir koltuk seçin.',
+    );
   }
 
   Widget _hataEkrani() {
@@ -95,15 +111,6 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
         ),
       ),
     );
-  }
-
-  Map<int, Cinsiyet> _ornekDoluKoltuklar() {
-    final id = widget.sefer.id;
-    return {
-      for (var no = 1; no <= _plan.koltukSayisi; no++)
-        if ((no * 7 + id * 3) % 5 < 2)
-          no: (no + id).isEven ? Cinsiyet.erkek : Cinsiyet.kadin,
-    };
   }
 
   Future<void> _koltugaDokun(int no) async {
@@ -198,9 +205,9 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
       );
   }
 
-  void _devamEt() {
+  Future<void> _devamEt() async {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    Navigator.push(
+    final koltuklarDegisti = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (context) => YolcuBilgileriSayfasi(
@@ -210,9 +217,13 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
         ),
       ),
     );
+    // Ödemede sunucu koltukları reddettiyse harita yeniden çekilir
+    if (koltuklarDegisti == true && mounted) await _koltuklariYukle();
   }
 
   Widget _lejant() {
+    final renkler = Theme.of(context).colorScheme;
+
     Widget oge(Color zemin, String metin, {Color? kenar}) {
       return Row(
         mainAxisSize: MainAxisSize.min,
@@ -238,7 +249,7 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
         spacing: 16,
         runSpacing: 6,
         children: [
-          oge(Colors.white, 'Boş', kenar: Colors.blueGrey.shade200),
+          oge(renkler.surfaceContainerLowest, 'Boş', kenar: renkler.outline),
           oge(KoltukRenkleri.secili, 'Seçtiğiniz'),
           oge(KoltukRenkleri.erkek, 'Dolu (erkek)'),
           oge(KoltukRenkleri.kadin, 'Dolu (kadın)'),
@@ -266,8 +277,8 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: Colors.blueGrey.shade200, width: 2.5),
+        color: renkler.surfaceContainerLowest,
+        border: Border.all(color: renkler.outlineVariant, width: 2.5),
         borderRadius: const BorderRadius.only(
           topLeft: Radius.circular(48),
           topRight: Radius.circular(48),
@@ -315,21 +326,21 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: Colors.blueGrey.shade50,
+                    color: renkler.surfaceContainerHigh,
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.blueGrey.shade200),
+                    border: Border.all(color: renkler.outlineVariant),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.tire_repair, size: 18, color: Colors.blueGrey.shade700),
+                      Icon(Icons.tire_repair, size: 18, color: renkler.onSurfaceVariant),
                       const SizedBox(width: 4),
                       Text(
                         'Şoför',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: Colors.blueGrey.shade700,
+                          color: renkler.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -340,10 +351,10 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
                   children: [
                     Text(
                       'Ön Kapı',
-                      style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                      style: TextStyle(fontSize: 11, color: renkler.onSurfaceVariant),
                     ),
                     const SizedBox(width: 2),
-                    Icon(Icons.login, size: 16, color: Colors.grey.shade600),
+                    Icon(Icons.login, size: 16, color: renkler.onSurfaceVariant),
                   ],
                 ),
               ],
@@ -367,11 +378,11 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
                             'Orta Kapı',
                             style: TextStyle(
                               fontSize: 11,
-                              color: Colors.grey.shade500,
+                              color: renkler.onSurfaceVariant,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
-                          Icon(Icons.sensor_door_outlined, size: 14, color: Colors.grey.shade500),
+                          Icon(Icons.sensor_door_outlined, size: 14, color: renkler.onSurfaceVariant),
                         ],
                       ),
                     ),
@@ -387,7 +398,7 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
                             '${i + 1}',
                             style: TextStyle(
                               fontSize: 10,
-                              color: Colors.grey.shade400,
+                              color: renkler.onSurfaceVariant,
                               fontWeight: FontWeight.w600,
                             ),
                           ),

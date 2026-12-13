@@ -7,6 +7,8 @@ import 'package:mobile/models/yolcu_bilgisi.dart';
 import 'package:mobile/odeme_sayfasi.dart';
 import 'package:mobile/yolcu_bilgileri_sayfasi.dart';
 
+import 'yardimcilar/sahte_sunucu.dart';
+
 void main() {
   final sefer = Sefer(
     id: 1,
@@ -58,6 +60,7 @@ void main() {
         home: YolcuBilgileriSayfasi(
           sefer: sefer,
           koltuklar: const {3: Cinsiyet.kadin},
+          apiServisi: SahteSunucu({}).api,
         ),
       ),
     );

@@ -75,7 +75,7 @@ class _GirisSayfasiState extends State<GirisSayfasi> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 24),
-              const Icon(Icons.directions_bus_rounded, size: 72, color: Colors.indigo),
+              Icon(Icons.directions_bus_rounded, size: 72, color: Theme.of(context).colorScheme.primary),
               const SizedBox(height: 16),
               Text(
                 'Hesabınıza Giriş Yapın',

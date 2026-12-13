@@ -5,15 +5,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
+import 'bilet_detay_sayfasi.dart';
+import 'bilet_iptali.dart';
 import 'giris_sayfasi.dart';
 import 'kayit_sayfasi.dart';
 import 'models/bilet.dart';
-import 'models/enumlar.dart';
+import 'pnr_sorgulama_sayfasi.dart';
+import 'profil_sayfasi.dart';
 import 'sefer_listesi_sayfasi.dart';
 import 'sehirler.dart';
 import 'services/api_servisi.dart';
 import 'services/oturum_saglayici.dart';
-import 'widgets/koltuk_dugmesi.dart';
+import 'services/tema_saglayici.dart';
+import 'widgets/bilet_karti.dart';
+import 'widgets/tema_secimi.dart';
 
 class _GelistirmeHttpOverrides extends HttpOverrides {
   static const _yerelSunucular = {
@@ -31,13 +36,19 @@ class _GelistirmeHttpOverrides extends HttpOverrides {
   }
 }
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   if (kDebugMode) HttpOverrides.global = _GelistirmeHttpOverrides();
-  runApp(const SuBiletApp());
+  // Tercih ilk kareden önce okunur; açılışta tema değişip göz kırpmaz
+  final tema = TemaSaglayici();
+  await tema.yukle();
+  runApp(SuBiletApp(tema: tema));
 }
 
 class SuBiletApp extends StatefulWidget {
-  const SuBiletApp({super.key});
+  final TemaSaglayici? tema;
+
+  const SuBiletApp({super.key, this.tema});
 
   @override
   State<SuBiletApp> createState() => _SuBiletAppState();
@@ -46,6 +57,7 @@ class SuBiletApp extends StatefulWidget {
 class _SuBiletAppState extends State<SuBiletApp> {
   late final ApiServisi _apiServisi;
   late final OturumSaglayici _oturumSaglayici;
+  late final TemaSaglayici _tema = widget.tema ?? TemaSaglayici();
 
   @override
   void initState() {
@@ -56,9 +68,12 @@ class _SuBiletAppState extends State<SuBiletApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider<OturumSaglayici>.value(
-      value: _oturumSaglayici,
-      child: MaterialApp(
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: _oturumSaglayici),
+        ChangeNotifierProvider.value(value: _tema),
+      ],
+      builder: (context, _) => MaterialApp(
         title: 'ŞuBilet',
         debugShowCheckedModeBanner: false,
         locale: const Locale('tr', 'TR'),
@@ -68,6 +83,12 @@ class _SuBiletAppState extends State<SuBiletApp> {
           useMaterial3: true,
           colorSchemeSeed: Colors.indigo,
         ),
+        darkTheme: ThemeData(
+          useMaterial3: true,
+          colorSchemeSeed: Colors.indigo,
+          brightness: Brightness.dark,
+        ),
+        themeMode: context.watch<TemaSaglayici>().mod,
         home: const AnaIskelet(),
       ),
     );
@@ -94,8 +115,11 @@ class _AnaIskeletState extends State<AnaIskelet> {
         index: _seciliSekme,
         children: [
           SeferAramaSayfasi(apiServisi: apiServisi),
-          BiletlerimSayfasi(apiServisi: apiServisi),
-          oturum.girisYapildiMi ? const _ProfilSayfasi() : const GirisSayfasi(),
+          BiletlerimSayfasi(
+            apiServisi: apiServisi,
+            gorunuyor: _seciliSekme == 1,
+          ),
+          oturum.girisYapildiMi ? const ProfilSayfasi(menu: UygulamaMenusu()) : const GirisSayfasi(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -123,91 +147,27 @@ class _AnaIskeletState extends State<AnaIskelet> {
   }
 }
 
-class _ProfilSayfasi extends StatelessWidget {
-  const _ProfilSayfasi();
-
-  @override
-  Widget build(BuildContext context) {
-    final oturum = context.watch<OturumSaglayici>();
-    final kullanici = oturum.kullanici;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Hesabım'),
-        backgroundColor: Colors.indigo,
-        foregroundColor: Colors.white,
-        centerTitle: true,
-      ),
-      drawer: const UygulamaMenusu(),
-      body: kullanici == null
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  const CircleAvatar(
-                    radius: 36,
-                    backgroundColor: Colors.indigo,
-                    child: Icon(Icons.person, size: 40, color: Colors.white),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    kullanici.adSoyad,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(kullanici.eposta),
-                  if (kullanici.telefon.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(kullanici.telefon),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          FilledButton.tonalIcon(
-            onPressed: () async {
-              await context.read<OturumSaglayici>().oturumuKapat();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Oturum kapatıldı.')),
-                );
-              }
-            },
-            icon: const Icon(Icons.logout),
-            label: const Text('Çıkış Yap'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class BiletlerimSayfasi extends StatefulWidget {
-  final ApiServisi? apiServisi;
+  final ApiServisi apiServisi;
 
-  const BiletlerimSayfasi({super.key, this.apiServisi});
+  /// Sekme açık mı; sekmeye her dönüşte liste yenilenir, böylece yeni alınan
+  /// bilet elle yenilemeden görünür.
+  final bool gorunuyor;
+
+  const BiletlerimSayfasi({
+    super.key,
+    required this.apiServisi,
+    this.gorunuyor = true,
+  });
 
   @override
   State<BiletlerimSayfasi> createState() => _BiletlerimSayfasiState();
 }
 
 class _BiletlerimSayfasiState extends State<BiletlerimSayfasi> {
-  final _pnrController = TextEditingController();
-  final _soyadController = TextEditingController();
-
   List<Bilet> _uyeBiletleri = [];
-  List<Bilet> _misafirBiletleri = [];
   bool _yukleniyor = false;
   String? _hataMesaji;
-  bool _sorgulandi = false;
   bool _sonGirisDurumu = false;
 
   @override
@@ -226,10 +186,11 @@ class _BiletlerimSayfasiState extends State<BiletlerimSayfasi> {
   }
 
   @override
-  void dispose() {
-    _pnrController.dispose();
-    _soyadController.dispose();
-    super.dispose();
+  void didUpdateWidget(BiletlerimSayfasi eski) {
+    super.didUpdateWidget(eski);
+    if (widget.gorunuyor && !eski.gorunuyor && _sonGirisDurumu) {
+      _uyeBiletleriniYukle();
+    }
   }
 
   Future<void> _uyeBiletleriniYukle() async {
@@ -239,8 +200,7 @@ class _BiletlerimSayfasiState extends State<BiletlerimSayfasi> {
     });
 
     try {
-      final api = widget.apiServisi ?? context.read<OturumSaglayici>().apiServisi;
-      final liste = await api.biletlerimiGetir();
+      final liste = await widget.apiServisi.biletlerimiGetir();
       if (!mounted) return;
       setState(() {
         _uyeBiletleri = liste;
@@ -255,169 +215,72 @@ class _BiletlerimSayfasiState extends State<BiletlerimSayfasi> {
     }
   }
 
-  Future<void> _pnrSorgula() async {
-    FocusScope.of(context).unfocus();
-    final pnr = _pnrController.text.trim();
-    final soyad = _soyadController.text.trim();
-    if (pnr.isEmpty || soyad.isEmpty) {
-      setState(() => _hataMesaji = 'PNR kodunu ve yolcunun soyadını girin.');
-      return;
-    }
-
-    setState(() {
-      _yukleniyor = true;
-      _hataMesaji = null;
-      _sorgulandi = true;
-    });
-
-    try {
-      final api = widget.apiServisi ?? context.read<OturumSaglayici>().apiServisi;
-      final sonuc = await api.pnrIleSorgula(pnrKodu: pnr, soyad: soyad);
-      if (!mounted) return;
-      setState(() {
-        _misafirBiletleri = sonuc;
-        _yukleniyor = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _misafirBiletleri = [];
-        _hataMesaji = e.toString();
-        _yukleniyor = false;
-      });
-    }
+  Future<void> _iptalEt(Bilet bilet) async {
+    final iptalEdilen = await biletiIptalEt(
+      context,
+      apiServisi: widget.apiServisi,
+      bilet: bilet,
+    );
+    if (iptalEdilen != null) _biletiGuncelle(iptalEdilen);
   }
 
-  Future<void> _iptalEt(Bilet bilet) async {
-    final onay = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Bilet İptali'),
-        content: Text(
-          '${bilet.pnrKodu} PNR kodlu (${bilet.sefer.kalkisSehirAd} → '
-              '${bilet.sefer.varisSehirAd}, Koltuk ${bilet.koltukNo}) biletinizi '
-              'iptal etmek istediğinize emin misiniz?',
+  // İptal edilen bilet silinmez; durumu değiştiği için İptal sekmesine geçer
+  void _biletiGuncelle(Bilet guncel) {
+    if (!mounted) return;
+    setState(() {
+      _uyeBiletleri = [
+        for (final b in _uyeBiletleri) b.id == guncel.id ? guncel : b,
+      ];
+    });
+  }
+
+  void _detayAc(Bilet bilet) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => BiletDetaySayfasi(
+          bilet: bilet,
+          apiServisi: widget.apiServisi,
+          onDegisti: _biletiGuncelle,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Vazgeç'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-            child: const Text('İptal Et'),
-          ),
-        ],
       ),
     );
-
-    if (onay != true || !mounted) return;
-
-    setState(() => _yukleniyor = true);
-    try {
-      final api = widget.apiServisi ?? context.read<OturumSaglayici>().apiServisi;
-      await api.biletIptalEt(bilet.id);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${bilet.pnrKodu} kodlu bilet iptal edildi.')),
-      );
-      if (context.read<OturumSaglayici>().girisYapildiMi) {
-        await _uyeBiletleriniYukle();
-      } else {
-        await _pnrSorgula();
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _yukleniyor = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.toString()),
-          backgroundColor: Theme.of(context).colorScheme.error,
-        ),
-      );
-    }
-  }
-
-  String _tarihSaat(DateTime z) {
-    String iki(int s) => s.toString().padLeft(2, '0');
-    return '${iki(z.day)}.${iki(z.month)}.${z.year} ${iki(z.hour)}:${iki(z.minute)}';
   }
 
   Widget _biletKarti(Bilet bilet) {
-    final iptal = bilet.durum == BiletDurumu.iptal;
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
+    final kart = BiletKarti(
+      bilet: bilet,
+      onIptal: () => _iptalEt(bilet),
+      onDetay: () => _detayAc(bilet),
+    );
+    if (!bilet.iptalEdilebilir) return kart;
+
+    final renkler = Theme.of(context).colorScheme;
+    return Dismissible(
+      key: ValueKey('bilet-${bilet.id}'),
+      direction: DismissDirection.endToStart,
+      // Kart listeden hiç atılmaz; kaydırma yalnızca iptal akışını başlatır
+      confirmDismiss: (_) async {
+        await _iptalEt(bilet);
+        return false;
+      },
+      background: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        alignment: Alignment.centerRight,
+        decoration: BoxDecoration(
+          color: renkler.error,
+          borderRadius: BorderRadius.circular(12),
+        ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              children: [
-                Chip(
-                  label: Text(
-                    bilet.pnrKodu,
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Chip(label: Text(bilet.durum.gorunenAd)),
-                const Spacer(),
-                Text(
-                  '${bilet.ucret.toStringAsFixed(0)} TL',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '${bilet.sefer.kalkisSehirAd} → ${bilet.sefer.varisSehirAd}',
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            Text(
-              '${bilet.sefer.firmaAd} · ${_tarihSaat(bilet.sefer.kalkisZamani)}',
-            ),
-            const Divider(height: 20),
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 6,
-                  backgroundColor: KoltukRenkleri.cinsiyet(bilet.cinsiyet),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    '${bilet.yolcuAdSoyad} · Koltuk ${bilet.koltukNo} (${bilet.cinsiyet.gorunenAd})',
-                  ),
-                ),
-              ],
-            ),
-            if (bilet.iptalEdilebilir && !iptal) ...[
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerRight,
-                child: OutlinedButton.icon(
-                  onPressed: () => _iptalEt(bilet),
-                  icon: const Icon(Icons.cancel_outlined),
-                  label: const Text('Bileti İptal Et'),
-                ),
-              ),
-            ],
+            Icon(Icons.cancel_outlined, color: renkler.onError),
+            Text('İptal Et', style: TextStyle(color: renkler.onError)),
           ],
         ),
       ),
+      child: kart,
     );
   }
 
@@ -488,7 +351,8 @@ class _BiletlerimSayfasiState extends State<BiletlerimSayfasi> {
             ),
           ),
           drawer: const UygulamaMenusu(),
-          body: _yukleniyor
+          // Yenilerken eldeki liste ekranda kalır
+          body: _yukleniyor && _uyeBiletleri.isEmpty
               ? const Center(child: CircularProgressIndicator())
               : _hataMesaji != null
               ? Center(
@@ -527,13 +391,14 @@ class _BiletlerimSayfasiState extends State<BiletlerimSayfasi> {
         centerTitle: true,
       ),
       drawer: const UygulamaMenusu(),
-      body: Column(
+      body: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: [
           Card(
             margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            color: Colors.indigo.shade50,
+            color: Theme.of(context).colorScheme.secondaryContainer,
             child: ListTile(
-              leading: const Icon(Icons.login, color: Colors.indigo),
+              leading: const Icon(Icons.login),
               title: const Text('Tüm biletlerinizi görmek için giriş yapın'),
               trailing: TextButton(
                 onPressed: () {
@@ -546,71 +411,7 @@ class _BiletlerimSayfasiState extends State<BiletlerimSayfasi> {
               ),
             ),
           ),
-          Card(
-            margin: const EdgeInsets.all(16),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextField(
-                    controller: _pnrController,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: const InputDecoration(
-                      labelText: 'PNR Kodu',
-                      hintText: 'Örn: 72J32N',
-                      prefixIcon: Icon(Icons.confirmation_number_outlined),
-                      border: OutlineInputBorder(),
-                    ),
-                    onSubmitted: (_) => _pnrSorgula(),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _soyadController,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(
-                      labelText: 'Yolcu Soyadı',
-                      prefixIcon: Icon(Icons.person_outline),
-                      border: OutlineInputBorder(),
-                    ),
-                    onSubmitted: (_) => _pnrSorgula(),
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    onPressed: _yukleniyor ? null : _pnrSorgula,
-                    icon: const Icon(Icons.search),
-                    label: const Text('Bilet Sorgula'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (_yukleniyor)
-            const Padding(
-              padding: EdgeInsets.all(24),
-              child: CircularProgressIndicator(),
-            )
-          else if (_hataMesaji != null)
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                _hataMesaji!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-                textAlign: TextAlign.center,
-              ),
-            )
-          else if (_sorgulandi && _misafirBiletleri.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: Text('Bu PNR koduna ait bilet bulunamadı.'),
-              )
-            else
-              Expanded(
-                child: ListView.builder(
-                  itemCount: _misafirBiletleri.length,
-                  itemBuilder: (context, index) => _biletKarti(_misafirBiletleri[index]),
-                ),
-              ),
+          PnrSorgulama(apiServisi: widget.apiServisi),
         ],
       ),
     );
@@ -656,6 +457,20 @@ class UygulamaMenusu extends StatelessWidget {
               ],
             ),
           ),
+          ListTile(
+            leading: const Icon(Icons.confirmation_number_outlined),
+            title: const Text('PNR ile Bilet Sorgula'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) =>
+                      PnrSorgulamaSayfasi(apiServisi: oturum.apiServisi),
+                ),
+              );
+            },
+          ),
           if (!oturum.girisYapildiMi) ...[
             ListTile(
               leading: const Icon(Icons.login),
@@ -688,18 +503,21 @@ class UygulamaMenusu extends StatelessWidget {
                 await oturum.oturumuKapat();
               },
             ),
+          const Divider(),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: TemaSecimi(),
+          ),
         ],
       ),
     );
   }
 }
 
-// SeferAramaSayfasi ve _SeferAramaSayfasiState mevcut haliyle aynı kalır.
-
 class SeferAramaSayfasi extends StatefulWidget {
-  final ApiServisi? apiServisi;
+  final ApiServisi apiServisi;
 
-  const SeferAramaSayfasi({super.key, this.apiServisi});
+  const SeferAramaSayfasi({super.key, required this.apiServisi});
 
   @override
   State<SeferAramaSayfasi> createState() => _SeferAramaSayfasiState();
@@ -844,8 +662,10 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
 
   @override
   Widget build(BuildContext context) {
+    final girisYapildi = context.watch<OturumSaglayici>().girisYapildiMi;
+    final renkler = Theme.of(context).colorScheme;
+
     return Scaffold(
-      backgroundColor: Colors.grey.shade100,
       drawer: const UygulamaMenusu(),
       appBar: AppBar(
         title: const Text('ŞuBilet - Otobüs Bileti'),
@@ -853,16 +673,18 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
         foregroundColor: Colors.white,
         centerTitle: true,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.account_circle),
-            tooltip: 'Giriş Yap',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const GirisSayfasi()),
-              );
-            },
-          ),
+          // Giriş yapan kullanıcıya yeniden giriş ekranı açılmaz
+          if (!girisYapildi)
+            IconButton(
+              icon: const Icon(Icons.account_circle),
+              tooltip: 'Giriş Yap',
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const GirisSayfasi()),
+                );
+              },
+            ),
         ],
       ),
       body: SingleChildScrollView(
@@ -880,20 +702,20 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
                   children: [
                     Container(
                       decoration: BoxDecoration(
-                        border: Border.all(color: Colors.grey.shade300),
+                        border: Border.all(color: renkler.outlineVariant),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: ListTile(
-                        leading: const Icon(
+                        leading: Icon(
                           Icons.location_on,
-                          color: Colors.indigo,
+                          color: renkler.primary,
                         ),
                         title: const Text('Kalkış Noktası'),
                         subtitle: _sehirSecimi(kalkisMi: true),
                         trailing: IconButton(
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.swap_vert,
-                            color: Colors.indigo,
+                            color: renkler.primary,
                           ),
                           tooltip: 'Yön Değiştir',
                           onPressed: _sehirleriDegistir,
@@ -903,11 +725,11 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
                     const SizedBox(height: 12),
                     Container(
                       decoration: BoxDecoration(
-                        border: Border.all(color: Colors.grey.shade300),
+                        border: Border.all(color: renkler.outlineVariant),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: ListTile(
-                        leading: const Icon(Icons.flag, color: Colors.indigo),
+                        leading: Icon(Icons.flag, color: renkler.primary),
                         title: const Text('Varış Noktası'),
                         subtitle: _sehirSecimi(kalkisMi: false),
                       ),
@@ -923,10 +745,12 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
                               color: Theme.of(context).colorScheme.error,
                             ),
                             const SizedBox(width: 6),
-                            Text(
-                              'Kalkış ve varış noktası aynı olamaz.',
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
+                            Expanded(
+                              child: Text(
+                                'Kalkış ve varış noktası aynı olamaz.',
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
                               ),
                             ),
                           ],
@@ -941,9 +765,9 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
                             label: const Text('Bugün'),
                             style: _secilenEtiket == 'Bugün'
                                 ? OutlinedButton.styleFrom(
-                              backgroundColor: Colors.indigo.shade50,
-                              side: const BorderSide(
-                                color: Colors.indigo,
+                              backgroundColor: renkler.secondaryContainer,
+                              side: BorderSide(
+                                color: renkler.primary,
                                 width: 2,
                               ),
                             )
@@ -958,9 +782,9 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
                             label: const Text('Yarın'),
                             style: _secilenEtiket == 'Yarın'
                                 ? OutlinedButton.styleFrom(
-                              backgroundColor: Colors.indigo.shade50,
-                              side: const BorderSide(
-                                color: Colors.indigo,
+                              backgroundColor: renkler.secondaryContainer,
+                              side: BorderSide(
+                                color: renkler.primary,
                                 width: 2,
                               ),
                             )
@@ -986,25 +810,27 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
                         horizontal: 12,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.grey.shade50,
+                        color: renkler.surfaceContainerLowest,
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.grey.shade200),
+                        border: Border.all(color: renkler.outlineVariant),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.calendar_today,
                             size: 18,
-                            color: Colors.indigo,
+                            color: renkler.primary,
                           ),
                           const SizedBox(width: 8),
-                          Text(
-                            'Seyahat Tarihi: ${_tarihMetni(_secilenTarih)} ($_secilenEtiket)',
-                            style: TextStyle(
-                              color: Colors.grey.shade800,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 14,
+                          // Dar ekranda ya da büyük yazıda alt satıra geçer, taşmaz
+                          Flexible(
+                            child: Text(
+                              'Seyahat Tarihi: ${_tarihMetni(_secilenTarih)} ($_secilenEtiket)',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                              ),
                             ),
                           ),
                         ],
@@ -1024,6 +850,25 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
                       ),
                     ),
                   ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Card(
+              child: ListTile(
+                leading: Icon(
+                  Icons.confirmation_number_outlined,
+                  color: renkler.primary,
+                ),
+                title: const Text('PNR ile Bilet Sorgula'),
+                subtitle: const Text('Giriş yapmadan biletinizi görüntüleyin'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) =>
+                        PnrSorgulamaSayfasi(apiServisi: widget.apiServisi),
+                  ),
                 ),
               ),
             ),
