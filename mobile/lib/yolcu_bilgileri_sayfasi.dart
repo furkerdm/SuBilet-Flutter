@@ -13,13 +13,13 @@ import 'widgets/sefer_karti.dart';
 class YolcuBilgileriSayfasi extends StatefulWidget {
   final Sefer sefer;
   final Map<int, Cinsiyet> koltuklar;
-  final ApiServisi? apiServisi;
+  final ApiServisi apiServisi;
 
   const YolcuBilgileriSayfasi({
     super.key,
     required this.sefer,
     required this.koltuklar,
-    this.apiServisi,
+    required this.apiServisi,
   });
 
   @override
@@ -58,7 +58,7 @@ class _YolcuBilgileriSayfasiState extends State<YolcuBilgileriSayfasi> {
     super.dispose();
   }
 
-  void _odemeyeGec() {
+  Future<void> _odemeyeGec() async {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
 
@@ -73,7 +73,7 @@ class _YolcuBilgileriSayfasiState extends State<YolcuBilgileriSayfasi> {
         ),
     ];
 
-    Navigator.push(
+    final koltuklarDegisti = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (context) => OdemeSayfasi(
@@ -86,6 +86,7 @@ class _YolcuBilgileriSayfasiState extends State<YolcuBilgileriSayfasi> {
         ),
       ),
     );
+    if (koltuklarDegisti == true && mounted) Navigator.pop(context, true);
   }
 
   Widget _yolcuKarti(int no) {

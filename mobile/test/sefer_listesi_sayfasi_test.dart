@@ -2,16 +2,58 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mobile/koltuk_secimi_sayfasi.dart';
+import 'package:mobile/models/enumlar.dart';
 import 'package:mobile/sefer_listesi_sayfasi.dart';
 import 'package:mobile/widgets/sefer_karti.dart';
 
+import 'yardimcilar/sahte_sunucu.dart';
+
 void main() {
+  DateTime saat(int saat, int dakika) => DateTime(2026, 11, 20, saat, dakika);
+  final seferler = [
+    ornekSefer(
+      koltukDuzeni: KoltukDuzeni.ikiArtiBir,
+      kalkis: saat(9, 30),
+      fiyat: 450,
+    ),
+    ornekSefer(
+      id: 2,
+      firmaId: 2,
+      firmaAd: 'Ege Yıldızı Turizm',
+      kalkis: saat(13, 0),
+      fiyat: 480,
+    ),
+    ornekSefer(
+      id: 3,
+      firmaId: 3,
+      firmaAd: 'Boğaziçi Seyahat',
+      kalkis: saat(17, 45),
+      fiyat: 420,
+    ),
+    ornekSefer(id: 4, kalkis: saat(7, 0), fiyat: 390),
+    ornekSefer(
+      id: 5,
+      firmaId: 2,
+      firmaAd: 'Ege Yıldızı Turizm',
+      kalkis: saat(23, 30),
+      fiyat: 510,
+    ),
+  ];
+
+  SahteSunucu sunucu() => SahteSunucu({
+    for (final s in seferler)
+      'GET /api/seferler/${s.id}/koltuklar': (_) =>
+          (200, {'doluKoltuklar': []}),
+  });
+
   Widget sayfa() {
     return MaterialApp(
       home: SeferListesiSayfasi(
         kalkisSehir: 'Ankara',
         varisSehir: 'İstanbul',
         tarih: DateTime(2026, 11, 20),
+        seferler: seferler,
+        apiServisi: sunucu().api,
       ),
     );
   }
@@ -145,6 +187,7 @@ void main() {
                     varisSehir: 'İstanbul',
                     tarih: DateTime(2026, 11, 20),
                     seferler: const [],
+                    apiServisi: sunucu().api,
                   ),
                 ),
               ),

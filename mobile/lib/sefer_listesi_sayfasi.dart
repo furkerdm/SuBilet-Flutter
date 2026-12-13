@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'koltuk_secimi_sayfasi.dart';
-import 'models/enumlar.dart';
 import 'models/sefer.dart';
 import 'services/api_servisi.dart';
 import 'widgets/sefer_karti.dart';
@@ -18,8 +17,9 @@ class SeferListesiSayfasi extends StatefulWidget {
   final String kalkisSehir;
   final String varisSehir;
   final DateTime tarih;
+  /// Verilirse sunucudan çekilmez
   final List<Sefer>? seferler;
-  final ApiServisi? apiServisi;
+  final ApiServisi apiServisi;
 
   const SeferListesiSayfasi({
     super.key,
@@ -27,7 +27,7 @@ class SeferListesiSayfasi extends StatefulWidget {
     required this.varisSehir,
     required this.tarih,
     this.seferler,
-    this.apiServisi,
+    required this.apiServisi,
   });
 
   @override
@@ -35,7 +35,7 @@ class SeferListesiSayfasi extends StatefulWidget {
 }
 
 class _SeferListesiSayfasiState extends State<SeferListesiSayfasi> {
-  late List<Sefer> _seferler = widget.seferler ?? _ornekSeferleriUret();
+  late List<Sefer> _seferler = widget.seferler ?? [];
   bool _yukleniyor = false;
   String? _hataMesaji;
   SeferSiralamasi _siralama = SeferSiralamasi.kalkisSaati;
@@ -49,7 +49,7 @@ class _SeferListesiSayfasiState extends State<SeferListesiSayfasi> {
   @override
   void initState() {
     super.initState();
-    if (widget.seferler == null && widget.apiServisi != null) {
+    if (widget.seferler == null) {
       _seferleriYukle();
     }
   }
@@ -60,7 +60,7 @@ class _SeferListesiSayfasiState extends State<SeferListesiSayfasi> {
       _hataMesaji = null;
     });
     try {
-      final liste = await widget.apiServisi!.seferleriAra(
+      final liste = await widget.apiServisi.seferleriAra(
         kalkisSehir: widget.kalkisSehir,
         varisSehir: widget.varisSehir,
         tarih: widget.tarih,
@@ -92,50 +92,6 @@ class _SeferListesiSayfasiState extends State<SeferListesiSayfasi> {
       return sonuc != 0 ? sonuc : a.kalkisZamani.compareTo(b.kalkisZamani);
     });
     return liste;
-  }
-
-  List<Sefer> _ornekSeferleriUret() {
-    Sefer sefer(
-        int id,
-        int firmaId,
-        String firmaAd,
-        KoltukDuzeni koltukDuzeni,
-        int saat,
-        int dakika,
-        int sureDakika,
-        double fiyat,
-        ) {
-      final tarih = widget.tarih;
-      final kalkis = DateTime(tarih.year, tarih.month, tarih.day, saat, dakika);
-      return Sefer(
-        id: id,
-        firmaId: firmaId,
-        firmaAd: firmaAd,
-        otobusId: 10 + id,
-        koltukDuzeni: koltukDuzeni,
-        kalkisSehirId: 6,
-        kalkisSehirAd: widget.kalkisSehir,
-        varisSehirId: 34,
-        varisSehirAd: widget.varisSehir,
-        kalkisZamani: kalkis,
-        tahminiVarisZamani: kalkis.add(Duration(minutes: sureDakika)),
-        fiyat: fiyat,
-      );
-    }
-
-    const anadolu = 'Anadolu Ekspres';
-    const ege = 'Ege Yıldızı Turizm';
-    const bogazici = 'Boğaziçi Seyahat';
-    const ikiArtiBir = KoltukDuzeni.ikiArtiBir;
-    const ikiArtiIki = KoltukDuzeni.ikiArtiIki;
-
-    return [
-      sefer(1, 1, anadolu, ikiArtiBir, 9, 30, 330, 450),
-      sefer(2, 2, ege, ikiArtiIki, 13, 0, 330, 480),
-      sefer(3, 3, bogazici, ikiArtiBir, 17, 45, 330, 420),
-      sefer(4, 1, anadolu, ikiArtiIki, 7, 0, 360, 390),
-      sefer(5, 2, ege, ikiArtiBir, 23, 30, 375, 510),
-    ];
   }
 
   Widget _bosDurum() {
