@@ -1,56 +1,82 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mobile/models/enumlar.dart';
-import 'package:mobile/models/odeme_sonucu.dart';
-import 'package:mobile/models/sefer.dart';
+import 'package:mobile/models/yolcu_bilgisi.dart';
 import 'package:mobile/odeme_sayfasi.dart';
 import 'package:mobile/widgets/bilet_onay_diyalogu.dart';
 
+import 'yardimcilar/sahte_sunucu.dart';
+
 void main() {
-  final sefer = Sefer(
-    id: 1,
-    firmaId: 1,
-    firmaAd: 'Anadolu Ekspres',
-    otobusId: 11,
-    koltukDuzeni: KoltukDuzeni.ikiArtiIki,
-    kalkisSehirId: 6,
-    kalkisSehirAd: 'Ankara',
-    varisSehirId: 34,
-    varisSehirAd: 'İstanbul',
-    kalkisZamani: DateTime(2026, 11, 20, 9, 30),
-    tahminiVarisZamani: DateTime(2026, 11, 20, 15, 0),
-    fiyat: 500,
-  );
+  final sefer = ornekSefer();
 
   const koltuklar = {7: Cinsiyet.erkek, 3: Cinsiyet.kadin};
 
+  const yolcular = [
+    YolcuBilgisi(
+      koltukNo: 3,
+      cinsiyet: Cinsiyet.kadin,
+      tcKimlikNo: '10000000146',
+      ad: 'Ayşe',
+      soyad: 'Yılmaz',
+    ),
+    YolcuBilgisi(
+      koltukNo: 7,
+      cinsiyet: Cinsiyet.erkek,
+      tcKimlikNo: '10000000146',
+      ad: 'Ali',
+      soyad: 'Yılmaz',
+    ),
+  ];
+
+  late SahteSunucu sunucu;
+  bool? sayfaSonucu;
+
+  setUp(() {
+    sayfaSonucu = null;
+    sunucu = SahteSunucu({
+      'POST /api/biletler': (_) => (
+        201,
+        {
+          'odemeId': 1,
+          'toplamTutar': 1000,
+          'kartSonDortHane': '4444',
+          'biletler': [
+            {'id': 1, 'pnrKodu': 'SB2K7P', 'koltukNo': 3},
+            {'id': 2, 'pnrKodu': 'TR4M9Z', 'koltukNo': 7},
+          ],
+        },
+      ),
+    });
+    sunucu.api.tokenAyarla('deneme-token');
+  });
+
   // Sayfa bir "Ana sayfa"nın üstüne açılır; böylece onaydan sonra ana sayfaya
   // dönüş de sınanır
-  Future<void> sayfayiAc(
-    WidgetTester tester, {
-    List<String> pnrler = const ['SB2K7P', 'TR4M9Z'],
-    Duration islemSuresi = Duration.zero,
-  }) async {
+  Future<void> sayfayiAc(WidgetTester tester) async {
     tester.view.physicalSize = const Size(400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    var sira = 0;
     await tester.pumpWidget(
       MaterialApp(
         home: Builder(
           builder: (context) => Scaffold(
             body: Center(
               child: TextButton(
-                onPressed: () => Navigator.push(
+                onPressed: () async => sayfaSonucu = await Navigator.push<bool>(
                   context,
                   MaterialPageRoute(
                     builder: (_) => OdemeSayfasi(
                       sefer: sefer,
                       koltuklar: koltuklar,
-                      pnrUret: () => pnrler[sira++ % pnrler.length],
-                      islemSuresi: islemSuresi,
+                      yolcular: yolcular,
+                      iletisimEposta: 'ayse@ornek.com',
+                      iletisimTelefon: '5321234567',
+                      apiServisi: sunucu.api,
                       simdi: DateTime(2026, 11, 15),
                     ),
                   ),
@@ -145,13 +171,18 @@ void main() {
   testWidgets('Ödeme sonrası her koltuğun PNR kodu diyalogda gösterilir', (
     tester,
   ) async {
-    await sayfayiAc(tester, islemSuresi: const Duration(seconds: 1));
+    await sayfayiAc(tester);
     await kartiDoldur(tester, numara: '5555555555554444');
 
     await tester.tap(find.text('1000 TL Öde'));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Ödeme işleniyor...'), findsOneWidget);
+    await tester.pump();
     await tester.pumpAndSettle();
+
+    // Kartın yalnızca son 4 hanesi gönderilir
+    final istek = sunucu.istekler.single;
+    expect(istek.headers['Authorization'], 'Bearer deneme-token');
+    expect(istek.body, isNot(contains('5555')));
+    expect(jsonDecode(istek.body), containsPair('kartSonDortHane', '4444'));
 
     expect(find.byType(BiletOnayDiyalogu), findsOneWidget);
     expect(find.text('Ödeme başarılı'), findsOneWidget);
@@ -184,26 +215,37 @@ void main() {
     expect(find.text('Ana sayfa'), findsOneWidget);
   });
 
-  testWidgets('Aynı satın almada iki bilete aynı PNR verilmez', (tester) async {
-    await sayfayiAc(tester, pnrler: ['AAAAAA', 'AAAAAA', 'BBBBBB']);
+  testWidgets(
+    'Koltuk bu arada satıldıysa uyarılır ve koltuk seçimine dönülür',
+    (tester) async {
+      const mesaj = 'Seçtiğiniz koltuklardan biri az önce satıldı.';
+      sunucu.cevaplar['POST /api/biletler'] = (_) => (409, {'message': mesaj});
+      await sayfayiAc(tester);
+      await kartiDoldur(tester);
+      await odemeYap(tester);
+
+      expect(find.byType(BiletOnayDiyalogu), findsNothing);
+      expect(find.text('Bilet alınamadı'), findsOneWidget);
+      expect(find.textContaining(mesaj), findsOneWidget);
+
+      await tester.tap(find.text('Koltuk Seçimine Dön'));
+      await tester.pumpAndSettle();
+      expect(find.byType(OdemeSayfasi), findsNothing);
+      expect(sayfaSonucu, isTrue);
+    },
+  );
+
+  testWidgets('Sunucu hatasında sayfada kalınır ve yeniden denenebilir', (
+    tester,
+  ) async {
+    sunucu.cevaplar['POST /api/biletler'] = (_) =>
+        (500, {'message': 'Sunucu hatası'});
+    await sayfayiAc(tester);
     await kartiDoldur(tester);
     await odemeYap(tester);
 
-    expect(
-      tester.widget<Text>(find.byKey(const ValueKey('pnr-3'))).data,
-      'AAAAAA',
-    );
-    expect(
-      tester.widget<Text>(find.byKey(const ValueKey('pnr-7'))).data,
-      'BBBBBB',
-    );
-  });
-
-  test('Geçici PNR üreticisi 6 karakter ve izinli karakterlerle üretir', () {
-    for (var i = 0; i < 200; i++) {
-      final pnr = PnrUretici.uret();
-      expect(pnr.length, PnrUretici.uzunluk);
-      expect(pnr.split('').every(PnrUretici.karakterler.contains), isTrue);
-    }
+    expect(find.text('Sunucu hatası'), findsOneWidget);
+    expect(find.byType(OdemeSayfasi), findsOneWidget);
+    expect(find.text('1000 TL Öde'), findsOneWidget);
   });
 }

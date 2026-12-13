@@ -17,25 +17,21 @@ import 'giris_sayfasi.dart';
 class OdemeSayfasi extends StatefulWidget {
   final Sefer sefer;
   final Map<int, Cinsiyet> koltuklar;
-  final List<YolcuBilgisi>? yolcular;
-  final String? iletisimEposta;
-  final String? iletisimTelefon;
-  final ApiServisi? apiServisi;
-  final Duration islemSuresi;
+  final List<YolcuBilgisi> yolcular;
+  final String iletisimEposta;
+  final String iletisimTelefon;
+  final ApiServisi apiServisi;
   final DateTime? simdi;
-  final String Function() pnrUret;
 
   const OdemeSayfasi({
     super.key,
     required this.sefer,
     required this.koltuklar,
-    this.yolcular,
-    this.iletisimEposta,
-    this.iletisimTelefon,
-    this.apiServisi,
-    this.islemSuresi = const Duration(milliseconds: 900),
+    required this.yolcular,
+    required this.iletisimEposta,
+    required this.iletisimTelefon,
+    required this.apiServisi,
     this.simdi,
-    this.pnrUret = PnrUretici.uret,
   });
 
   @override
@@ -68,7 +64,7 @@ class _OdemeSayfasiState extends State<OdemeSayfasi> {
     FocusScope.of(context).unfocus();
     if (!_formAnahtari.currentState!.validate()) return;
 
-    if (widget.apiServisi != null && (widget.apiServisi!.token?.isEmpty ?? true)) {
+    if (widget.apiServisi.token?.isEmpty ?? true) {
       final girisBasarili = await Navigator.push<bool>(
         context,
         MaterialPageRoute(builder: (_) => const GirisSayfasi()),
@@ -80,45 +76,31 @@ class _OdemeSayfasiState extends State<OdemeSayfasi> {
     final sonDortHane = KartDogrulama.sonDortHane(_kartNumarasi.text);
 
     try {
-      final List<BiletOzeti> biletler;
-      if (widget.apiServisi != null && widget.yolcular != null) {
-        final yanit = await widget.apiServisi!.biletSatinAl(
-          SatinAlmaIstegi(
-            seferId: widget.sefer.id,
-            kartSonDortHane: sonDortHane,
-            iletisimEposta: widget.iletisimEposta ?? '',
-            iletisimTelefon: widget.iletisimTelefon ?? '',
-            yolcular: widget.yolcular!,
-          ),
-        );
-        biletler = [
+      final yanit = await widget.apiServisi.biletSatinAl(
+        SatinAlmaIstegi(
+          seferId: widget.sefer.id,
+          kartSonDortHane: sonDortHane,
+          iletisimEposta: widget.iletisimEposta,
+          iletisimTelefon: widget.iletisimTelefon,
+          yolcular: widget.yolcular,
+        ),
+      );
+      if (!mounted) return;
+
+      // PNR kodlarını ve tutarı sunucu belirler
+      final sonuc = OdemeSonucu(
+        sefer: widget.sefer,
+        kartSonDortHane: yanit.kartSonDortHane,
+        toplamTutar: yanit.toplamTutar,
+        odemeTarihi: DateTime.now(),
+        biletler: [
           for (final b in yanit.biletler)
             BiletOzeti(
               koltukNo: b.koltukNo,
-              cinsiyet: widget.koltuklar[b.koltukNo] ?? Cinsiyet.erkek,
+              cinsiyet: widget.koltuklar[b.koltukNo]!,
               pnrKodu: b.pnrKodu,
             ),
-        ];
-      } else {
-        await Future<void>.delayed(widget.islemSuresi);
-        if (!mounted) return;
-        final pnrler = <String>{};
-        biletler = [
-          for (final no in _koltukNolari)
-            BiletOzeti(
-              koltukNo: no,
-              cinsiyet: widget.koltuklar[no]!,
-              pnrKodu: _benzersizPnr(pnrler),
-            ),
-        ];
-      }
-
-      if (!mounted) return;
-      final sonuc = OdemeSonucu(
-        sefer: widget.sefer,
-        kartSonDortHane: sonDortHane,
-        odemeTarihi: DateTime.now(),
-        biletler: biletler,
+        ],
       );
 
       _kartSahibi.clear();
@@ -135,21 +117,45 @@ class _OdemeSayfasiState extends State<OdemeSayfasi> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _isleniyor = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.toString()),
-          backgroundColor: Theme.of(context).colorScheme.error,
-        ),
-      );
+      // 409: koltuk bu arada satıldı ya da sefer satışa kapandı
+      if (e is ApiHatasi && e.durumKodu == 409) {
+        await _satinAlinamadi(e.mesaj);
+      } else {
+        _hataGoster(e.toString());
+      }
     }
   }
 
-  String _benzersizPnr(Set<String> kullanilanlar) {
-    var pnr = widget.pnrUret();
-    for (var deneme = 0; !kullanilanlar.add(pnr) && deneme < 20; deneme++) {
-      pnr = widget.pnrUret();
-    }
-    return pnr;
+  void _hataGoster(String mesaj) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(mesaj),
+        backgroundColor: Theme.of(context).colorScheme.error,
+      ),
+    );
+  }
+
+  Future<void> _satinAlinamadi(String mesaj) async {
+    final koltukSecimineDon = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.event_seat_outlined),
+        title: const Text('Bilet alınamadı'),
+        content: Text('$mesaj\n\nKartınızdan ödeme alınmadı.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Kapat'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Koltuk Seçimine Dön'),
+          ),
+        ],
+      ),
+    );
+    // Koltuk haritası "true" sonucunu alınca dolu koltukları yeniden çeker
+    if (koltukSecimineDon == true && mounted) Navigator.pop(context, true);
   }
 
   Widget _koltukOzeti() {

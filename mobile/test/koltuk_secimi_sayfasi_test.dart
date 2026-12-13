@@ -7,6 +7,8 @@ import 'package:mobile/models/sefer.dart';
 import 'package:mobile/yolcu_bilgileri_sayfasi.dart';
 import 'package:mobile/widgets/koltuk_dugmesi.dart';
 
+import 'yardimcilar/sahte_sunucu.dart';
+
 void main() {
   final sefer = Sefer(
     id: 1,
@@ -41,6 +43,7 @@ void main() {
           sefer: sefer,
           koltukSayisi: koltukSayisi,
           doluKoltuklar: dolu,
+          apiServisi: SahteSunucu({}).api,
         ),
       ),
     );
@@ -201,22 +204,52 @@ void main() {
     await tester.pumpAndSettle();
     expect(dugme(tester, 2).seciliCinsiyet, Cinsiyet.kadin);
   });
-  testWidgets('Koltuk sayısı ve dolu koltuklar verilmezse örnek veri '
-      'kullanılır', (tester) async {
-    tester.view.physicalSize = const Size(400, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-
+  testWidgets('Dolu koltuklar sunucudan çekilir', (tester) async {
+    final sunucu = SahteSunucu({
+      'GET /api/seferler/1/koltuklar': (_) => (
+        200,
+        {
+          'doluKoltuklar': [
+            {'koltukNo': 1, 'cinsiyet': 2},
+          ],
+        },
+      ),
+    });
     await tester.pumpWidget(
-      MaterialApp(home: KoltukSecimiSayfasi(sefer: sefer)),
+      MaterialApp(
+        home: KoltukSecimiSayfasi(
+          sefer: sefer,
+          koltukSayisi: 8,
+          apiServisi: sunucu.api,
+        ),
+      ),
     );
+    expect(find.byType(KoltukDugmesi), findsNothing);
+    await tester.pumpAndSettle();
 
-    // 2+2 örnek otobüs 46 koltuklu; liste kaydırılabilir olduğu için
-    // ekrandakilerin bir kısmı dolu olmalı
-    final dugmeler = tester.widgetList<KoltukDugmesi>(
-      find.byType(KoltukDugmesi, skipOffstage: false),
+    expect(dugme(tester, 1).doluCinsiyet, Cinsiyet.kadin);
+    expect(dugme(tester, 2).doluCinsiyet, isNull);
+  });
+
+  testWidgets('Koltuklar alınamazsa seçim yaptırılmaz, yeniden denenir', (
+    tester,
+  ) async {
+    var hazir = false;
+    final sunucu = SahteSunucu({
+      'GET /api/seferler/1/koltuklar': (_) =>
+          hazir ? (200, {'doluKoltuklar': []}) : (500, {'message': 'Hata'}),
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: KoltukSecimiSayfasi(sefer: sefer, apiServisi: sunucu.api),
+      ),
     );
-    expect(dugmeler.map((d) => d.no), contains(1));
-    expect(dugmeler.where((d) => d.doluCinsiyet != null), isNotEmpty);
+    await tester.pumpAndSettle();
+    expect(find.byType(KoltukDugmesi), findsNothing);
+
+    hazir = true;
+    await tester.tap(find.text('Tekrar Dene'));
+    await tester.pumpAndSettle();
+    expect(find.byType(KoltukDugmesi), findsWidgets);
   });
 }
