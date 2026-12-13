@@ -5,15 +5,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
+import 'bilet_iptali.dart';
 import 'giris_sayfasi.dart';
 import 'kayit_sayfasi.dart';
 import 'models/bilet.dart';
-import 'models/enumlar.dart';
+import 'pnr_sorgulama_sayfasi.dart';
 import 'sefer_listesi_sayfasi.dart';
 import 'sehirler.dart';
 import 'services/api_servisi.dart';
 import 'services/oturum_saglayici.dart';
-import 'widgets/koltuk_dugmesi.dart';
+import 'widgets/bilet_karti.dart';
 
 class _GelistirmeHttpOverrides extends HttpOverrides {
   static const _yerelSunucular = {
@@ -94,7 +95,10 @@ class _AnaIskeletState extends State<AnaIskelet> {
         index: _seciliSekme,
         children: [
           SeferAramaSayfasi(apiServisi: apiServisi),
-          BiletlerimSayfasi(apiServisi: apiServisi),
+          BiletlerimSayfasi(
+            apiServisi: apiServisi,
+            gorunuyor: _seciliSekme == 1,
+          ),
           oturum.girisYapildiMi ? const _ProfilSayfasi() : const GirisSayfasi(),
         ],
       ),
@@ -191,23 +195,26 @@ class _ProfilSayfasi extends StatelessWidget {
 }
 
 class BiletlerimSayfasi extends StatefulWidget {
-  final ApiServisi? apiServisi;
+  final ApiServisi apiServisi;
 
-  const BiletlerimSayfasi({super.key, this.apiServisi});
+  /// Sekme açık mı; sekmeye her dönüşte liste yenilenir, böylece yeni alınan
+  /// bilet elle yenilemeden görünür.
+  final bool gorunuyor;
+
+  const BiletlerimSayfasi({
+    super.key,
+    required this.apiServisi,
+    this.gorunuyor = true,
+  });
 
   @override
   State<BiletlerimSayfasi> createState() => _BiletlerimSayfasiState();
 }
 
 class _BiletlerimSayfasiState extends State<BiletlerimSayfasi> {
-  final _pnrController = TextEditingController();
-  final _soyadController = TextEditingController();
-
   List<Bilet> _uyeBiletleri = [];
-  List<Bilet> _misafirBiletleri = [];
   bool _yukleniyor = false;
   String? _hataMesaji;
-  bool _sorgulandi = false;
   bool _sonGirisDurumu = false;
 
   @override
@@ -226,10 +233,11 @@ class _BiletlerimSayfasiState extends State<BiletlerimSayfasi> {
   }
 
   @override
-  void dispose() {
-    _pnrController.dispose();
-    _soyadController.dispose();
-    super.dispose();
+  void didUpdateWidget(BiletlerimSayfasi eski) {
+    super.didUpdateWidget(eski);
+    if (widget.gorunuyor && !eski.gorunuyor && _sonGirisDurumu) {
+      _uyeBiletleriniYukle();
+    }
   }
 
   Future<void> _uyeBiletleriniYukle() async {
@@ -239,8 +247,7 @@ class _BiletlerimSayfasiState extends State<BiletlerimSayfasi> {
     });
 
     try {
-      final api = widget.apiServisi ?? context.read<OturumSaglayici>().apiServisi;
-      final liste = await api.biletlerimiGetir();
+      final liste = await widget.apiServisi.biletlerimiGetir();
       if (!mounted) return;
       setState(() {
         _uyeBiletleri = liste;
@@ -255,169 +262,52 @@ class _BiletlerimSayfasiState extends State<BiletlerimSayfasi> {
     }
   }
 
-  Future<void> _pnrSorgula() async {
-    FocusScope.of(context).unfocus();
-    final pnr = _pnrController.text.trim();
-    final soyad = _soyadController.text.trim();
-    if (pnr.isEmpty || soyad.isEmpty) {
-      setState(() => _hataMesaji = 'PNR kodunu ve yolcunun soyadını girin.');
-      return;
-    }
-
-    setState(() {
-      _yukleniyor = true;
-      _hataMesaji = null;
-      _sorgulandi = true;
-    });
-
-    try {
-      final api = widget.apiServisi ?? context.read<OturumSaglayici>().apiServisi;
-      final sonuc = await api.pnrIleSorgula(pnrKodu: pnr, soyad: soyad);
-      if (!mounted) return;
-      setState(() {
-        _misafirBiletleri = sonuc;
-        _yukleniyor = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _misafirBiletleri = [];
-        _hataMesaji = e.toString();
-        _yukleniyor = false;
-      });
-    }
-  }
-
   Future<void> _iptalEt(Bilet bilet) async {
-    final onay = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Bilet İptali'),
-        content: Text(
-          '${bilet.pnrKodu} PNR kodlu (${bilet.sefer.kalkisSehirAd} → '
-              '${bilet.sefer.varisSehirAd}, Koltuk ${bilet.koltukNo}) biletinizi '
-              'iptal etmek istediğinize emin misiniz?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Vazgeç'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-            child: const Text('İptal Et'),
-          ),
-        ],
-      ),
+    final iptalEdilen = await biletiIptalEt(
+      context,
+      apiServisi: widget.apiServisi,
+      bilet: bilet,
     );
-
-    if (onay != true || !mounted) return;
-
-    setState(() => _yukleniyor = true);
-    try {
-      final api = widget.apiServisi ?? context.read<OturumSaglayici>().apiServisi;
-      await api.biletIptalEt(bilet.id);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${bilet.pnrKodu} kodlu bilet iptal edildi.')),
-      );
-      if (context.read<OturumSaglayici>().girisYapildiMi) {
-        await _uyeBiletleriniYukle();
-      } else {
-        await _pnrSorgula();
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _yukleniyor = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.toString()),
-          backgroundColor: Theme.of(context).colorScheme.error,
-        ),
-      );
-    }
-  }
-
-  String _tarihSaat(DateTime z) {
-    String iki(int s) => s.toString().padLeft(2, '0');
-    return '${iki(z.day)}.${iki(z.month)}.${z.year} ${iki(z.hour)}:${iki(z.minute)}';
+    if (iptalEdilen == null || !mounted) return;
+    // Bilet silinmez; durumu değiştiği için İptal sekmesine geçer
+    setState(() {
+      _uyeBiletleri = [
+        for (final b in _uyeBiletleri)
+          b.id == iptalEdilen.id ? iptalEdilen : b,
+      ];
+    });
   }
 
   Widget _biletKarti(Bilet bilet) {
-    final iptal = bilet.durum == BiletDurumu.iptal;
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
+    final kart = BiletKarti(bilet: bilet, onIptal: () => _iptalEt(bilet));
+    if (!bilet.iptalEdilebilir) return kart;
+
+    final renkler = Theme.of(context).colorScheme;
+    return Dismissible(
+      key: ValueKey('bilet-${bilet.id}'),
+      direction: DismissDirection.endToStart,
+      // Kart listeden hiç atılmaz; kaydırma yalnızca iptal akışını başlatır
+      confirmDismiss: (_) async {
+        await _iptalEt(bilet);
+        return false;
+      },
+      background: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        alignment: Alignment.centerRight,
+        decoration: BoxDecoration(
+          color: renkler.error,
+          borderRadius: BorderRadius.circular(12),
+        ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              children: [
-                Chip(
-                  label: Text(
-                    bilet.pnrKodu,
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Chip(label: Text(bilet.durum.gorunenAd)),
-                const Spacer(),
-                Text(
-                  '${bilet.ucret.toStringAsFixed(0)} TL',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '${bilet.sefer.kalkisSehirAd} → ${bilet.sefer.varisSehirAd}',
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            Text(
-              '${bilet.sefer.firmaAd} · ${_tarihSaat(bilet.sefer.kalkisZamani)}',
-            ),
-            const Divider(height: 20),
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 6,
-                  backgroundColor: KoltukRenkleri.cinsiyet(bilet.cinsiyet),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    '${bilet.yolcuAdSoyad} · Koltuk ${bilet.koltukNo} (${bilet.cinsiyet.gorunenAd})',
-                  ),
-                ),
-              ],
-            ),
-            if (bilet.iptalEdilebilir && !iptal) ...[
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerRight,
-                child: OutlinedButton.icon(
-                  onPressed: () => _iptalEt(bilet),
-                  icon: const Icon(Icons.cancel_outlined),
-                  label: const Text('Bileti İptal Et'),
-                ),
-              ),
-            ],
+            Icon(Icons.cancel_outlined, color: renkler.onError),
+            Text('İptal Et', style: TextStyle(color: renkler.onError)),
           ],
         ),
       ),
+      child: kart,
     );
   }
 
@@ -488,7 +378,8 @@ class _BiletlerimSayfasiState extends State<BiletlerimSayfasi> {
             ),
           ),
           drawer: const UygulamaMenusu(),
-          body: _yukleniyor
+          // Yenilerken eldeki liste ekranda kalır
+          body: _yukleniyor && _uyeBiletleri.isEmpty
               ? const Center(child: CircularProgressIndicator())
               : _hataMesaji != null
               ? Center(
@@ -527,7 +418,8 @@ class _BiletlerimSayfasiState extends State<BiletlerimSayfasi> {
         centerTitle: true,
       ),
       drawer: const UygulamaMenusu(),
-      body: Column(
+      body: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: [
           Card(
             margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -546,71 +438,7 @@ class _BiletlerimSayfasiState extends State<BiletlerimSayfasi> {
               ),
             ),
           ),
-          Card(
-            margin: const EdgeInsets.all(16),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextField(
-                    controller: _pnrController,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: const InputDecoration(
-                      labelText: 'PNR Kodu',
-                      hintText: 'Örn: 72J32N',
-                      prefixIcon: Icon(Icons.confirmation_number_outlined),
-                      border: OutlineInputBorder(),
-                    ),
-                    onSubmitted: (_) => _pnrSorgula(),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _soyadController,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(
-                      labelText: 'Yolcu Soyadı',
-                      prefixIcon: Icon(Icons.person_outline),
-                      border: OutlineInputBorder(),
-                    ),
-                    onSubmitted: (_) => _pnrSorgula(),
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    onPressed: _yukleniyor ? null : _pnrSorgula,
-                    icon: const Icon(Icons.search),
-                    label: const Text('Bilet Sorgula'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (_yukleniyor)
-            const Padding(
-              padding: EdgeInsets.all(24),
-              child: CircularProgressIndicator(),
-            )
-          else if (_hataMesaji != null)
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                _hataMesaji!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-                textAlign: TextAlign.center,
-              ),
-            )
-          else if (_sorgulandi && _misafirBiletleri.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: Text('Bu PNR koduna ait bilet bulunamadı.'),
-              )
-            else
-              Expanded(
-                child: ListView.builder(
-                  itemCount: _misafirBiletleri.length,
-                  itemBuilder: (context, index) => _biletKarti(_misafirBiletleri[index]),
-                ),
-              ),
+          PnrSorgulama(apiServisi: widget.apiServisi),
         ],
       ),
     );
@@ -656,6 +484,20 @@ class UygulamaMenusu extends StatelessWidget {
               ],
             ),
           ),
+          ListTile(
+            leading: const Icon(Icons.confirmation_number_outlined),
+            title: const Text('PNR ile Bilet Sorgula'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) =>
+                      PnrSorgulamaSayfasi(apiServisi: oturum.apiServisi),
+                ),
+              );
+            },
+          ),
           if (!oturum.girisYapildiMi) ...[
             ListTile(
               leading: const Icon(Icons.login),
@@ -694,12 +536,10 @@ class UygulamaMenusu extends StatelessWidget {
   }
 }
 
-// SeferAramaSayfasi ve _SeferAramaSayfasiState mevcut haliyle aynı kalır.
-
 class SeferAramaSayfasi extends StatefulWidget {
-  final ApiServisi? apiServisi;
+  final ApiServisi apiServisi;
 
-  const SeferAramaSayfasi({super.key, this.apiServisi});
+  const SeferAramaSayfasi({super.key, required this.apiServisi});
 
   @override
   State<SeferAramaSayfasi> createState() => _SeferAramaSayfasiState();
@@ -1032,6 +872,25 @@ class _SeferAramaSayfasiState extends State<SeferAramaSayfasi> {
                       ),
                     ),
                   ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Card(
+              child: ListTile(
+                leading: const Icon(
+                  Icons.confirmation_number_outlined,
+                  color: Colors.indigo,
+                ),
+                title: const Text('PNR ile Bilet Sorgula'),
+                subtitle: const Text('Giriş yapmadan biletinizi görüntüleyin'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) =>
+                        PnrSorgulamaSayfasi(apiServisi: widget.apiServisi),
+                  ),
                 ),
               ),
             ),
