@@ -136,9 +136,9 @@ class _OdemeSayfasiState extends State<OdemeSayfasi> {
   }
 
   String _benzersizPnr(Set<String> kullanilanlar) {
-    var pnr = PnrUretici.uret();
+    var pnr = widget.pnrUret();
     for (var deneme = 0; !kullanilanlar.add(pnr) && deneme < 20; deneme++) {
-      pnr = PnrUretici.uret();
+      pnr = widget.pnrUret();
     }
     return pnr;
   }

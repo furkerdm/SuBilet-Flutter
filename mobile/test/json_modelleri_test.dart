@@ -154,6 +154,8 @@ void main() {
       final istek = SatinAlmaIstegi(
         seferId: 105,
         kartSonDortHane: '4242',
+        iletisimEposta: ' ali@example.com ',
+        iletisimTelefon: '5321234567',
         yolcular: const [
           YolcuBilgisi(
             koltukNo: 7,
@@ -168,6 +170,8 @@ void main() {
       expect(istek.toJson(), {
         'seferId': 105,
         'kartSonDortHane': '4242',
+        'iletisimEposta': 'ali@example.com',
+        'iletisimTelefon': '5321234567',
         'yolcular': [
           {
             'koltukNo': 7,
