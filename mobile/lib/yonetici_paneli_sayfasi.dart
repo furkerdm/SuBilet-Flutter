@@ -403,11 +403,15 @@ class _SeferFormSayfasiState extends State<_SeferFormSayfasi> {
 
   Future<void> _tarihSaatSec({required bool kalkisMi}) async {
     final mevcut = kalkisMi ? _kalkisZamani : _varisZamani;
+    // Düzenlenen sefer bu aralığın dışındaysa aralık sefer tarihine genişletilir
+    // (tarih seçici, başlangıç tarihi aralıkta değilse hata verir)
+    final ilk = DateTime.now().subtract(const Duration(days: 30));
+    final son = DateTime.now().add(const Duration(days: 365));
     final tarih = await showDatePicker(
       context: context,
       initialDate: mevcut,
-      firstDate: DateTime.now().subtract(const Duration(days: 30)),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
+      firstDate: mevcut.isBefore(ilk) ? mevcut : ilk,
+      lastDate: mevcut.isAfter(son) ? mevcut : son,
     );
     if (tarih == null || !mounted) return;
 
