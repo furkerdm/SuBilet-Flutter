@@ -32,7 +32,10 @@ class SahteSunucu {
 }
 
 /// Giriş yapılmış oturum; token ve kullanıcı doğrudan sunucudan alınmış gibi.
-Future<OturumSaglayici> girisliOturum(SahteSunucu sunucu) async {
+Future<OturumSaglayici> girisliOturum(
+  SahteSunucu sunucu, {
+  List<String> roller = const ['Yolcu'],
+}) async {
   sunucu.cevaplar['POST /api/hesap/giris'] = (_) => (
     200,
     {
@@ -44,7 +47,7 @@ Future<OturumSaglayici> girisliOturum(SahteSunucu sunucu) async {
         'soyad': 'Yılmaz',
         'eposta': 'ayse@ornek.com',
         'telefon': '05321234567',
-        'roller': ['Yolcu'],
+        'roller': roller,
       },
     },
   );

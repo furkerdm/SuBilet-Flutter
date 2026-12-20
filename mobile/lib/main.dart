@@ -495,7 +495,7 @@ class UygulamaMenusu extends StatelessWidget {
                 );
               },
             ),
-          ] else
+          ] else ...[
             if (kullanici?.yoneticiMi ?? false)
               ListTile(
                 leading: const Icon(Icons.admin_panel_settings_outlined),
@@ -519,6 +519,7 @@ class UygulamaMenusu extends StatelessWidget {
                 await oturum.oturumuKapat();
               },
             ),
+          ],
           const Divider(),
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 8, 16, 16),
