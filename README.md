@@ -16,7 +16,7 @@ Arka uç, ŞuBilet web projesiyle **ortaktır** ve [semihtakilan/SuBilet](https:
 ## Teknolojiler
 
 - **Mobil İstemci:** Flutter 3.x, Dart 3.x, Material 3
-- **Mobil Paketler:** `http`, `shared_preferences`, `flutter_secure_storage`, `provider`, `qr_flutter` (8. haftada)
+- **Mobil Paketler:** `http`, `shared_preferences`, `flutter_secure_storage`, `provider`, `qr_flutter`
 - **Arka Uç (web projesiyle ortak):** C# / ASP.NET Core 10 Web API, Swagger / OpenAPI – [semihtakilan/SuBilet](https://github.com/semihtakilan/SuBilet)
 - **Veritabanı & ORM (Arka Uç):** PostgreSQL, Entity Framework Core (Code-First migration)
 - **Kimlik & Yetkilendirme:** JWT (JSON Web Token), Rol Yönetimi (Admin, Yolcu, Ziyaretçi). Firma Yetkilisi rolü yalnızca web sitesinde kullanılır.
@@ -98,5 +98,5 @@ SuBilet-Flutter/
 | 5 | Furkan ERDEM | Uygulama iskeleti: `NavigationBar` (alt menü), `Drawer` (yan menü), `IndexedStack`; yolcu bilgileri formu (11 haneli algoritma doğrulamalı T.C. kimlik no, ad, soyad, iletişim), kredi kartı simülasyonu (Luhn); ortak arka uca JWT ile kayıt/giriş uç noktaları | Tamamlandı |
 | 6 | Semih TAKILAN | `http` paketi, internet ve geliştirme için HTTP izni; `ApiServisi`, `fromJson`/`toJson`, `FutureBuilder` ile sefer listesi; ortak arka uca koltuk durumu, bilet satın alma, Biletlerim, PNR sorgulama ve iptal uç noktaları | Tamamlandı |
 | 7 | Semih TAKILAN | Giriş/kayıt ekranlarının API'ye bağlanması; token için `flutter_secure_storage`, kullanıcı bilgisi için `shared_preferences`, oturum için `provider`; koltuk seçimi ve ödemenin API'ye bağlanması; "Biletlerim" (aktif / geçmiş / iptal), PNR + soyad ile sorgulama ekranı ve bilet iptali (`Dismissible`, `AlertDialog`); koltuk bu arada satıldıysa uyarı ve haritanın yenilenmesi | Tamamlandı |
-| 8 | Semih TAKILAN | Yönetici (Admin) paneli (özet sayaçları) ve sefer ekleme/düzenleme/silme; bilet detayında PNR içeren QR kod (`qr_flutter`); profil sayfası ve kalıcı açık/koyu tema tercihi | – |
+| 8 | Semih TAKILAN | Yönetici (Admin) paneli (özet sayaçları) ve sefer ekleme/düzenleme/silme; bilet detayında PNR içeren QR kod (`qr_flutter`); profil sayfası ve kalıcı açık/koyu tema tercihi | Devam ediyor (QR kodlu bilet detayı, profil ve tema tamam; yönetici paneli ve sefer yönetimi bekliyor) |
 | 9 | Semih TAKILAN | Uçtan uca testler, farklı ekran boyutlarında taşma kontrolleri, `README.md` tamamlanması; 2. Sınıf İçi Gösterim (23 Aralık) ve final teslimi | – |

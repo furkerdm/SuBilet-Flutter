@@ -43,6 +43,24 @@ class Bilet {
 
   String get yolcuAdSoyad => '$yolcuAd $yolcuSoyad';
 
+  /// Bilet aktif olsa da seferi iptal edilmişse yolcu bunu görmelidir
+  String get durumMetni =>
+      durum == BiletDurumu.aktif && sefer.durum == SeferDurumu.iptal
+      ? 'Sefer İptal'
+      : durum.gorunenAd;
+
+  /// QR kodun içeriği; web'deki PDF biletle (BiletPdfServisi.QrKodUret) harfi
+  /// harfine aynıdır, biri değişirse diğeri de değişmelidir.
+  String get qrIcerigi {
+    String iki(int s) => s.toString().padLeft(2, '0');
+    final k = sefer.kalkisZamani;
+    final tarih =
+        '${iki(k.day)}.${iki(k.month)}.${k.year} ${iki(k.hour)}:${iki(k.minute)}';
+    return 'SUBILET|PNR:$pnrKodu|YOLCU:$yolcuAdSoyad'
+        '|GUZERGAH:${sefer.kalkisSehirAd}-${sefer.varisSehirAd}'
+        '|TARIH:$tarih|KOLTUK:$koltukNo';
+  }
+
   /// İptal edilen bilet ya da iptal edilen seferin bileti "İptal",
   /// kalkışı geçmiş bilet "Geçmiş" sekmesindedir (web'deki Biletlerim ile aynı kural).
   BiletGrubu grup(DateTime simdi) {
