@@ -149,14 +149,20 @@ Bu depoda yalnızca Flutter uygulaması bulunur. Arka uç (Web API ve veritaban�
 
 ```text
 SuBilet-Flutter/
-└── mobile/                      # Flutter mobil uygulaması (paket adı: mobile)
+└── mobile/                          # Flutter mobil uygulaması (paket adı: mobile)
     ├── lib/
-    │   ├── main.dart            # Başlangıç noktası, Material 3 teması, Sefer Arama ekranı
-    │   ├── models/              # (3. haftadan itibaren) Sefer, Bilet veri modelleri
-    │   ├── services/            # (6. haftadan itibaren) ApiServisi, http entegrasyonu
-    │   ├── pages/               # Sefer listesi, koltuk seçimi, biletlerim, yönetim sayfaları
-    │   └── widgets/             # Tekrar kullanılabilir arayüz bileşenleri
-    └── pubspec.yaml             # Paket bağımlılıkları ve varlık ayarları
+    │   ├── main.dart                # Başlangıç, tema, alt menü (Sefer Ara, Biletlerim, Hesabım), yan menü, Sefer Arama ve Biletlerim ekranları
+    │   ├── sefer_listesi_sayfasi.dart, koltuk_secimi_sayfasi.dart, yolcu_bilgileri_sayfasi.dart, odeme_sayfasi.dart
+    │   │                            # Satın alma akışı: sonuçlar → koltuk → yolcu → ödeme
+    │   ├── giris_sayfasi.dart, kayit_sayfasi.dart, profil_sayfasi.dart
+    │   ├── bilet_detay_sayfasi.dart, bilet_iptali.dart, pnr_sorgulama_sayfasi.dart
+    │   ├── yonetici_paneli_sayfasi.dart   # Yönetici paneli ve sefer formu
+    │   ├── models/                  # Sefer, Bilet, Sehir, Otobus, enum'lar; koltuk planı, kart ve iletişim doğrulama
+    │   ├── services/                # ApiServisi (http + JWT), OturumSaglayici (provider), TemaSaglayici
+    │   └── widgets/                 # Sefer kartı, bilet kartı, koltuk düğmesi, tema seçimi, sözleşme onayı
+    ├── test/                        # Widget ve birim testleri; yardimcilar/sahte_sunucu.dart sahte API
+    ├── android/, ios/               # Platform projeleri (Android internet izni, iOS CocoaPods ve PrivacyInfo)
+    └── pubspec.yaml                 # Paket bağımlılıkları
 ```
 
 ## Sık Karşılaşılan Hatalar
@@ -171,6 +177,11 @@ SuBilet-Flutter/
 | `flutter pub get`: "Try using the Flutter SDK version …" | Flutter sürümünüz projenin istediğinden eski; `flutter upgrade` çalıştırın. |
 | `flutter analyze` çöküyor (`FormatException: Unexpected end of input`) | Proje yolunda Türkçe karakter var (ör. `ŞuBilet`). Yerine `dart analyze` kullanın ya da projeyi Türkçe karakter içermeyen bir klasöre taşıyın. |
 | API'ye bağlanılamıyor (`Connection refused`) | Arka uç çalışmıyor ya da HTTP profiliyle başlatılmış; `dotnet run --launch-profile https` kullanın. |
+| Gerçek telefonda bağlantı zaman aşımına uğruyor | Arka uç yalnızca `localhost`'u dinliyor ya da IP yanlış; [API adresi](#api-adresi) tablosundaki adımlar. Mac/Windows güvenlik duvarı 7107 portunu engellememeli. |
+| `HandshakeException` / `CERTIFICATE_VERIFY_FAILED` | Release derlemede ya da listede olmayan bir adreste geliştirme sertifikası kabul edilmez; debug derleme (`flutter run`) kullanın. |
+| Arama sonucu boş ("Sefer bulunamadı") | Seçilen gün ve güzergâhta aktif sefer yok. Örnek veri Development ortamında boş veritabanına eklenir; Ankara → İstanbul **Yarın** ile deneyin. |
+| Her açılışta yeniden giriş isteniyor | Arka uçta `Jwt:Anahtar` verilmemiş, yeniden başlayınca eski token geçersiz oluyor. |
+| iOS'ta `pod install` / CocoaPods hatası | `brew install cocoapods`, ardından `cd ios && pod install`. |
 
 ## Haftalık İlerleme
 
@@ -183,5 +194,5 @@ SuBilet-Flutter/
 | 5 | Furkan ERDEM | Uygulama iskeleti: `NavigationBar` (alt menü), `Drawer` (yan menü), `IndexedStack`; yolcu bilgileri formu (11 haneli algoritma doğrulamalı T.C. kimlik no, ad, soyad, iletişim), kredi kartı simülasyonu (Luhn); ortak arka uca JWT ile kayıt/giriş uç noktaları | Tamamlandı |
 | 6 | Semih TAKILAN | `http` paketi, internet ve geliştirme için HTTP izni; `ApiServisi`, `fromJson`/`toJson`, `FutureBuilder` ile sefer listesi; ortak arka uca koltuk durumu, bilet satın alma, Biletlerim, PNR sorgulama ve iptal uç noktaları | Tamamlandı |
 | 7 | Semih TAKILAN | Giriş/kayıt ekranlarının API'ye bağlanması; token için `flutter_secure_storage`, kullanıcı bilgisi için `shared_preferences`, oturum için `provider`; koltuk seçimi ve ödemenin API'ye bağlanması; "Biletlerim" (aktif / geçmiş / iptal), PNR + soyad ile sorgulama ekranı ve bilet iptali (`Dismissible`, `AlertDialog`); koltuk bu arada satıldıysa uyarı ve haritanın yenilenmesi | Tamamlandı |
-| 8 | Semih TAKILAN | Yönetici (Admin) paneli (özet sayaçları) ve sefer ekleme/düzenleme/silme; bilet detayında PNR içeren QR kod (`qr_flutter`); profil sayfası ve kalıcı açık/koyu tema tercihi | Devam ediyor (QR kodlu bilet detayı, profil ve tema tamam; yönetici paneli ve sefer yönetimi bekliyor) |
-| 9 | Semih TAKILAN | Uçtan uca testler, farklı ekran boyutlarında taşma kontrolleri, `README.md` tamamlanması; 2. Sınıf İçi Gösterim (23 Aralık) ve final teslimi | – |
+| 8 | Semih TAKILAN | Yönetici (Admin) paneli (özet sayaçları) ve sefer ekleme/düzenleme/silme; bilet detayında PNR içeren QR kod (`qr_flutter`); profil sayfası ve kalıcı açık/koyu tema tercihi | Tamamlandı |
+| 9 | Semih TAKILAN | Uçtan uca testler, farklı ekran boyutlarında taşma kontrolleri, `README.md` tamamlanması; 2. Sınıf İçi Gösterim (23 Aralık) ve final teslimi | Devam ediyor (README tamam; uçtan uca testler ve taşma kontrolleri bekliyor) |
