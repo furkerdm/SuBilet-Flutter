@@ -41,6 +41,7 @@ class KullaniciBilgisi {
   });
 
   String get adSoyad => '$ad $soyad'.trim();
+  bool get yoneticiMi => roller.contains('Admin');
 
   factory KullaniciBilgisi.fromJson(Map<String, dynamic> json) => KullaniciBilgisi(
     id: json['id'] as String,
@@ -76,6 +77,57 @@ class TokenYaniti {
     token: json['token'] as String,
     gecerlilikBitisi: DateTime.parse(json['gecerlilikBitisi'] as String),
     kullanici: KullaniciBilgisi.fromJson(json['kullanici'] as Map<String, dynamic>),
+  );
+}
+
+class PanelOzet {
+  final int sehirSayisi;
+  final int firmaSayisi;
+  final int seferSayisi;
+  final int biletSayisi;
+
+  const PanelOzet({
+    required this.sehirSayisi,
+    required this.firmaSayisi,
+    required this.seferSayisi,
+    required this.biletSayisi,
+  });
+
+  factory PanelOzet.fromJson(Map<String, dynamic> json) => PanelOzet(
+    sehirSayisi: json['sehirSayisi'] as int? ?? 0,
+    firmaSayisi: json['firmaSayisi'] as int? ?? 0,
+    seferSayisi: json['seferSayisi'] as int? ?? 0,
+    biletSayisi: json['biletSayisi'] as int? ?? 0,
+  );
+}
+
+class FirmaSecenegi {
+  final int id;
+  final String ad;
+
+  const FirmaSecenegi({required this.id, required this.ad});
+
+  factory FirmaSecenegi.fromJson(Map<String, dynamic> json) => FirmaSecenegi(
+    id: json['id'] as int,
+    ad: json['ad'] as String? ?? '',
+  );
+}
+
+class OtobusSecenegi {
+  final int id;
+  final int firmaId;
+  final String plaka;
+
+  const OtobusSecenegi({
+    required this.id,
+    required this.firmaId,
+    required this.plaka,
+  });
+
+  factory OtobusSecenegi.fromJson(Map<String, dynamic> json) => OtobusSecenegi(
+    id: json['id'] as int,
+    firmaId: json['firmaId'] as int? ?? 0,
+    plaka: json['plaka'] as String? ?? '',
   );
 }
 
@@ -263,6 +315,79 @@ class ApiServisi {
     final veri = jsonDecode(utf8.decode(yanit.bodyBytes)) as Map<String, dynamic>;
     return Bilet.fromJson(veri['bilet'] as Map<String, dynamic>);
   }
+  // --- YÖNETİCİ PANELİ & SEFER CRUD UÇ NOKTALARI ---
+
+  /// GET /api/panel/ozet — yalnızca Admin rolüne açık özet sayaçları
+  Future<PanelOzet> panelOzetGetir() async {
+    final yanit = await _istekYap(
+          () => _client.get(_uri('/api/panel/ozet'), headers: _headers),
+    );
+    final map = jsonDecode(utf8.decode(yanit.bodyBytes)) as Map<String, dynamic>;
+    return PanelOzet.fromJson(map);
+  }
+
+  /// GET /api/panel/firmalar
+  Future<List<FirmaSecenegi>> firmalariGetir() async {
+    final yanit = await _istekYap(
+          () => _client.get(_uri('/api/panel/firmalar'), headers: _headers),
+    );
+    final liste = _jsonListeCoz(yanit);
+    return liste
+        .map((e) => FirmaSecenegi.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// GET /api/panel/otobusler?firmaId=...
+  Future<List<OtobusSecenegi>> otobusleriGetir({int? firmaId}) async {
+    final sorgu = firmaId != null ? {'firmaId': '$firmaId'} : null;
+    final yanit = await _istekYap(
+          () => _client.get(_uri('/api/panel/otobusler', sorgu), headers: _headers),
+    );
+    final liste = _jsonListeCoz(yanit);
+    return liste
+        .map((e) => OtobusSecenegi.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// GET /api/seferler (filtresiz) — yönetim paneli için tüm seferler
+  Future<List<Sefer>> tumSeferleriGetir() async {
+    final yanit = await _istekYap(
+          () => _client.get(_uri('/api/seferler'), headers: _headers),
+    );
+    final liste = _jsonListeCoz(yanit);
+    return liste.map((e) => Sefer.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  /// POST /api/seferler — JWT token ve Admin/FirmaYetkilisi rolü gerekir
+  Future<Sefer> seferEkle(Map<String, dynamic> govde) async {
+    final yanit = await _istekYap(
+          () => _client.post(
+        _uri('/api/seferler'),
+        headers: _headers,
+        body: jsonEncode(govde),
+      ),
+    );
+    final map = jsonDecode(utf8.decode(yanit.bodyBytes)) as Map<String, dynamic>;
+    return Sefer.fromJson(map);
+  }
+
+  /// PUT /api/seferler/{id} — 204 No Content döner
+  Future<void> seferGuncelle(int id, Map<String, dynamic> govde) async {
+    await _istekYap(
+          () => _client.put(
+        _uri('/api/seferler/$id'),
+        headers: _headers,
+        body: jsonEncode(govde),
+      ),
+    );
+  }
+
+  /// DELETE /api/seferler/{id} — 204 No Content döner
+  Future<void> seferSil(int id) async {
+    await _istekYap(
+          () => _client.delete(_uri('/api/seferler/$id'), headers: _headers),
+    );
+  }
 
   Future<http.Response> _istekYap(
       Future<http.Response> Function() cagri, {
@@ -280,6 +405,16 @@ class ApiServisi {
           durumKodu: 401,
         );
       }
+      if (yanit.statusCode == 403) {
+        throw ApiHatasi(
+          _hataMesajiAyikla(
+            yanit,
+            varsayilan: 'Bu işlem için yetkiniz bulunmuyor (403).',
+          ),
+          durumKodu: 403,
+        );
+      }
+
       throw ApiHatasi(_hataMesajiAyikla(yanit), durumKodu: yanit.statusCode);
     } on ApiHatasi {
       rethrow;

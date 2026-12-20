@@ -19,6 +19,7 @@ import 'services/oturum_saglayici.dart';
 import 'services/tema_saglayici.dart';
 import 'widgets/bilet_karti.dart';
 import 'widgets/tema_secimi.dart';
+import 'yonetici_paneli_sayfasi.dart';
 
 class _GelistirmeHttpOverrides extends HttpOverrides {
   static const _yerelSunucular = {
@@ -494,7 +495,22 @@ class UygulamaMenusu extends StatelessWidget {
                 );
               },
             ),
-          ] else
+          ] else ...[
+            if (kullanici?.yoneticiMi ?? false)
+              ListTile(
+                leading: const Icon(Icons.admin_panel_settings_outlined),
+                title: const Text('Yönetici Paneli'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) =>
+                          YoneticiPaneliSayfasi(apiServisi: oturum.apiServisi),
+                    ),
+                  );
+                },
+              ),
             ListTile(
               leading: const Icon(Icons.logout),
               title: const Text('Çıkış Yap'),
@@ -503,6 +519,7 @@ class UygulamaMenusu extends StatelessWidget {
                 await oturum.oturumuKapat();
               },
             ),
+          ],
           const Divider(),
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 8, 16, 16),
