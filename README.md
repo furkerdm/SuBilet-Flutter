@@ -110,6 +110,39 @@ Yeni bir yolcu hesabı uygulamadaki **Kayıt Ol** ekranından da açılabilir.
 
 **Kısa deneme:** Ankara → İstanbul, **Yarın** ile ara (örnek veride günde 3 sefer) → sefer ve koltuk seç → yolcu bilgileri (T.C. kimlik no algoritmaya uygun olmalı, ör. `10000000146`) → ödeme, `yolcu@subilet.com` ile giriş → onaydaki PNR → Biletlerim'de bilet, dokununca QR kod → **PNR ile Bilet Sorgula**'da PNR + soyad. Yönetici panelini denemek için çıkış yapıp `admin@subilet.com` ile girin.
 
+## Çalıştırma ve test komutları
+
+`mobile/` klasöründe:
+
+```bash
+flutter pub get                    # paketleri yükler
+flutter run                        # uygulamayı bağlı cihazda debug modda çalıştırır
+flutter run -d <cihaz kimliği>     # belirli bir cihazda (flutter devices)
+flutter test                       # widget ve birim testleri (arka uç gerekmez, sahte sunucu kullanılır)
+flutter test test/biletlerim_test.dart   # tek bir test dosyası
+dart analyze                       # statik analiz (yolda Türkçe karakter varsa flutter analyze yerine)
+flutter clean && flutter pub get   # derleme önbelleğini temizler
+flutter build apk --debug          # Android için APK (build/app/outputs/flutter-apk/)
+```
+
+Arka ucun kendi uçtan uca testleri web deposundadır (`dotnet test`).
+
+## Kullanılan API uç noktaları
+
+| Uç nokta | Ekran |
+|---|---|
+| `POST /api/hesap/kayit`, `POST /api/hesap/giris`, `GET /api/hesap/ben` | Kayıt, giriş, açılışta oturumun doğrulanması |
+| `GET /api/sehirler` | Şehir kimlikleri (arama, yönetici sefer formu) |
+| `GET /api/seferler?kalkisSehirId=&varisSehirId=&tarih=` | Sefer sonuçları (yalnızca aktif ve kalkmamış seferler) |
+| `GET /api/seferler/{id}/koltuklar` | Koltuk haritası (dolu koltuklar ve cinsiyetleri) |
+| `POST /api/biletler` | Ödeme ve bilet satın alma (koltuk bu arada satıldıysa 409) |
+| `GET /api/biletler`, `POST /api/biletler/{id}/iptal` | Biletlerim ve iptal |
+| `GET /api/biletler/sorgula?pnr=&soyad=` | PNR ile bilet sorgulama (giriş gerekmez) |
+| `GET /api/panel/ozet`, `GET /api/panel/firmalar`, `GET /api/panel/otobusler?firmaId=` | Yönetici paneli (yalnızca Admin) |
+| `GET`, `POST /api/seferler`, `PUT`, `DELETE /api/seferler/{id}` | Yönetici panelinde sefer listesi, ekleme, düzenleme, silme |
+
+Korumalı uçlara `Authorization: Bearer <token>` başlığı eklenir; 401 gelirse (token süresi dolmuş ya da geçersiz) oturum kapatılır ve kullanıcı yeniden giriş yapar.
+
 ## Proje Yapısı
 
 Bu depoda yalnızca Flutter uygulaması bulunur. Arka uç (Web API ve veritabanı migration'ları) web projesiyle ortaktır ve [semihtakilan/SuBilet](https://github.com/semihtakilan/SuBilet) deposundadır.
