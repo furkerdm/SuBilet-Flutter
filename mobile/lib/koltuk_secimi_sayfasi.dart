@@ -222,6 +222,8 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
   }
 
   Widget _lejant() {
+    final renkler = Theme.of(context).colorScheme;
+
     Widget oge(Color zemin, String metin, {Color? kenar}) {
       return Row(
         mainAxisSize: MainAxisSize.min,
@@ -247,7 +249,7 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
         spacing: 16,
         runSpacing: 6,
         children: [
-          oge(Colors.white, 'Boş', kenar: Colors.blueGrey.shade200),
+          oge(renkler.surfaceContainerLowest, 'Boş', kenar: renkler.outline),
           oge(KoltukRenkleri.secili, 'Seçtiğiniz'),
           oge(KoltukRenkleri.erkek, 'Dolu (erkek)'),
           oge(KoltukRenkleri.kadin, 'Dolu (kadın)'),
@@ -275,8 +277,8 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: Colors.blueGrey.shade200, width: 2.5),
+        color: renkler.surfaceContainerLowest,
+        border: Border.all(color: renkler.outlineVariant, width: 2.5),
         borderRadius: const BorderRadius.only(
           topLeft: Radius.circular(48),
           topRight: Radius.circular(48),
@@ -324,21 +326,21 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: Colors.blueGrey.shade50,
+                    color: renkler.surfaceContainerHigh,
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.blueGrey.shade200),
+                    border: Border.all(color: renkler.outlineVariant),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.tire_repair, size: 18, color: Colors.blueGrey.shade700),
+                      Icon(Icons.tire_repair, size: 18, color: renkler.onSurfaceVariant),
                       const SizedBox(width: 4),
                       Text(
                         'Şoför',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: Colors.blueGrey.shade700,
+                          color: renkler.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -349,10 +351,10 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
                   children: [
                     Text(
                       'Ön Kapı',
-                      style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                      style: TextStyle(fontSize: 11, color: renkler.onSurfaceVariant),
                     ),
                     const SizedBox(width: 2),
-                    Icon(Icons.login, size: 16, color: Colors.grey.shade600),
+                    Icon(Icons.login, size: 16, color: renkler.onSurfaceVariant),
                   ],
                 ),
               ],
@@ -376,11 +378,11 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
                             'Orta Kapı',
                             style: TextStyle(
                               fontSize: 11,
-                              color: Colors.grey.shade500,
+                              color: renkler.onSurfaceVariant,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
-                          Icon(Icons.sensor_door_outlined, size: 14, color: Colors.grey.shade500),
+                          Icon(Icons.sensor_door_outlined, size: 14, color: renkler.onSurfaceVariant),
                         ],
                       ),
                     ),
@@ -396,7 +398,7 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
                             '${i + 1}',
                             style: TextStyle(
                               fontSize: 10,
-                              color: Colors.grey.shade400,
+                              color: renkler.onSurfaceVariant,
                               fontWeight: FontWeight.w600,
                             ),
                           ),

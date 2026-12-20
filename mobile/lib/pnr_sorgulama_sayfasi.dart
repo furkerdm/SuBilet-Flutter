@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'bilet_detay_sayfasi.dart';
 import 'bilet_iptali.dart';
 import 'models/bilet.dart';
 import 'services/api_servisi.dart';
@@ -90,12 +91,27 @@ class _PnrSorgulamaState extends State<PnrSorgulama> {
       apiServisi: widget.apiServisi,
       bilet: bilet,
     );
-    if (iptalEdilen == null || !mounted) return;
+    if (iptalEdilen != null) _biletiGuncelle(iptalEdilen);
+  }
+
+  void _biletiGuncelle(Bilet guncel) {
+    if (!mounted) return;
     setState(() {
-      _biletler = [
-        for (final b in _biletler) b.id == iptalEdilen.id ? iptalEdilen : b,
-      ];
+      _biletler = [for (final b in _biletler) b.id == guncel.id ? guncel : b];
     });
+  }
+
+  void _detayAc(Bilet bilet) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => BiletDetaySayfasi(
+          bilet: bilet,
+          apiServisi: widget.apiServisi,
+          onDegisti: _biletiGuncelle,
+        ),
+      ),
+    );
   }
 
   Widget _form() {
@@ -178,7 +194,11 @@ class _PnrSorgulamaState extends State<PnrSorgulama> {
             ),
           ),
         for (final bilet in _biletler)
-          BiletKarti(bilet: bilet, onIptal: () => _iptalEt(bilet)),
+          BiletKarti(
+            bilet: bilet,
+            onIptal: () => _iptalEt(bilet),
+            onDetay: () => _detayAc(bilet),
+          ),
       ],
     );
   }
