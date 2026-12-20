@@ -6,6 +6,16 @@ BLM4587 iOS ile Mobil Uygulama Geliştirme I (Flutter) dersi dönem projesi (202
 
 Arka uç, ŞuBilet web projesiyle **ortaktır** ve [semihtakilan/SuBilet](https://github.com/semihtakilan/SuBilet) deposunda geliştirilir. Web sitesi ve mobil uygulama aynı API'yi ve aynı PostgreSQL veritabanını kullanır; mobilin ihtiyaç duyduğu uç noktalar o depoya eklenir. Bu depoda yalnızca Flutter uygulaması bulunur.
 
+## Özellikler
+
+| Kim | Ne yapabilir |
+|---|---|
+| Ziyaretçi | 81 il arasında sefer arama (Bugün, Yarın ya da takvimden tarih); sonuçlarda fiyata ve saate göre sıralama, firma filtresi; koltuk haritası (2+1 / 2+2), koltuk ve yolcu bilgileri; PNR + soyadla bilet sorgulama; açık / koyu tema. Ödeme adımında giriş istenir. |
+| Yolcu | Yukarıdakiler + kayıt ve giriş (oturum telefonda saklanır), yan koltuk cinsiyet kuralı, T.C. kimlik no doğrulaması, simüle kart ödemesi (Luhn), PNR'lı onay; Biletlerim (aktif, geçmiş, iptal), kaydırarak bilet iptali (kalkışa 1 saat kalana kadar), QR kodlu bilet detayı, profil |
+| Yönetici (Admin) | Yan menüden Yönetici Paneli: şehir, firma, sefer ve bilet sayıları; sefer ekleme, düzenleme, iptal ve silme (firma ve otobüs listeden seçilir) |
+
+Firma Yetkilisi rolü ve satış raporları yalnızca web sitesindedir.
+
 ## Ekip
 
 | Ad Soyad | Öğrenci No | GitHub | Lider olduğu haftalar |
@@ -23,40 +33,82 @@ Arka uç, ŞuBilet web projesiyle **ortaktır** ve [semihtakilan/SuBilet](https:
 
 ## Kurulum ve Çalıştırma
 
+Uygulama tüm verisini ortak arka uçtan alır: önce arka ucu, sonra uygulamayı çalıştırın.
+
 ### 1. Gereksinimleri kurun
 
 - **Flutter SDK:** Flutter 3.47.9 veya üstü (stable, Dart 3.13.7+). Kontrol: `flutter --version`; eskiyse `flutter upgrade`
-- **Android Geliştirme Ortamı:** Android Studio, Android SDK Build-Tools ve Android Emulator
+- **Android:** Android Studio, Android SDK Build-Tools ve Android Emulator
+- **iOS (yalnızca Mac):** Xcode ve CocoaPods (`brew install cocoapods`)
+- **Arka uç için:** .NET 10 SDK, PostgreSQL ve EF Core aracı (`dotnet tool install --global dotnet-ef`); ayrıntılar web deposunda
 - **Ortam kontrolü:** `flutter doctor` komutunun sorunsuz olduğunu doğrulayın.
 
-### 2. Projeyi indirin
+### 2. Ortak arka ucu çalıştırın
+
+Arka uç [semihtakilan/SuBilet](https://github.com/semihtakilan/SuBilet) deposundadır. [README'sindeki kurulum adımlarını](https://github.com/semihtakilan/SuBilet#kurulum-sıfırdan) izleyin; kısaca:
+
+```bash
+git clone https://github.com/semihtakilan/SuBilet.git
+cd SuBilet/SuBilet
+# Mac (Homebrew): Username=Mac kullanıcı adınız; Windows: Username=postgres;Password=SIFRENIZ
+dotnet user-secrets set "ConnectionStrings:SuBiletDb" "Host=localhost;Port=5432;Database=subilet;Username=KULLANICI_ADINIZ"
+dotnet user-secrets set "VarsayilanYonetici:Sifre" "SuBilet.2026"
+dotnet user-secrets set "Jwt:Anahtar" "$(openssl rand -base64 48)"
+dotnet ef database update
+dotnet run --launch-profile https
+```
+
+API **https://localhost:7107** adresinde açılır; uç noktalar **https://localhost:7107/swagger** sayfasında denenebilir. Development ortamında boş veritabanına örnek seferler, biletler ve aşağıdaki [test hesapları](#test-hesapları) kendiliğinden eklenir. `Jwt:Anahtar` verilmezse arka uç her yeniden başladığında mobildeki oturum düşer.
+
+### 3. Projeyi indirin
 
 ```bash
 git clone https://github.com/furkerdm/SuBilet-Flutter.git
 cd SuBilet-Flutter/mobile
 ```
 
-### 3. Paketleri yükleyin
+### 4. Paketleri yükleyin
 
 ```bash
 flutter pub get
 ```
 
-### 4. Uygulamayı başlatın
+### 5. Uygulamayı başlatın
 
 Bir Android emülatör, iOS simülatörü veya fiziksel cihaz bağlıyken:
 
 ```bash
+flutter devices    # bağlı cihazları ve kimliklerini listeler
 flutter run        # birden fazla cihaz varsa: flutter run -d <cihaz kimliği>
 ```
 
-### 5. Ortak arka ucu çalıştırın (6. haftadan itibaren)
+### API adresi
 
-Uygulama 6. haftadan itibaren verileri ortak Web API'den alır. Arka ucu kurmak için [web deposunun README'sindeki](https://github.com/semihtakilan/SuBilet#kurulum-sıfırdan) adımları izleyin ve `dotnet run --launch-profile https` ile başlatın. Uygulama, bilgisayardaki API'ye `https://localhost:7107` üzerinden bağlanır. Debug derlemede yerel sunucunun geliştirme sertifikası kabul edilir; ayrıca bir ayar gerekmez.
+Adres `lib/services/api_servisi.dart` içindeki `ApiServisi.varsayilanBaseUrl`'den gelir; emülatör ve simülatörde bir ayar gerekmez.
 
-- **Android emülatör:** Bilgisayardaki API'ye `https://10.0.2.2:7107` ile ulaşılır; uygulama bu adresi kendisi seçer.
-- **iOS simülatörü:** `https://localhost:7107` kullanılır. İlk derlemeden önce CocoaPods kurulu olmalıdır (`brew install cocoapods`).
-- **Gerçek cihaz:** Telefon ve bilgisayar aynı ağda olmalı. Arka ucu `dotnet run --urls https://0.0.0.0:7107` ile başlatın; `lib/services/api_servisi.dart` içinde `gercekCihazKullan` değerini `true`, `yerelIp` değerini bilgisayarın yerel IP adresi yapın.
+| Nerede çalışıyor | API adresi | Yapılacak |
+|---|---|---|
+| iOS simülatörü | `https://localhost:7107` | – |
+| Android emülatör | `https://10.0.2.2:7107` (emülatörün bilgisayara ulaştığı adres) | – |
+| Gerçek telefon (Android) | `https://<bilgisayarın IP'si>:7107` | Telefon ve bilgisayar aynı ağda olmalı. Arka ucu `dotnet run --launch-profile https --urls https://0.0.0.0:7107` ile başlatın; `api_servisi.dart` içinde `gercekCihazKullan = true` ve `yerelIp` = bilgisayarın yerel IP adresi (`ipconfig getifaddr en0` / `ipconfig`) |
+
+Gerçek iPhone'da adres `localhost` kaldığı için yerel sunucuya ulaşılamaz; iOS'ta simülatör kullanın. Arka ucun geliştirme sertifikası yalnızca **debug** derlemede ve yalnızca bu yerel adresler için kabul edilir; `flutter run --release` ile yerel sunucuya bağlanılamaz.
+
+## Test hesapları
+
+Arka uç Development ortamında boş bir veritabanıyla ilk kez çalışınca eklenir (web README'si: [Örnek veri ve hesaplar](https://github.com/semihtakilan/SuBilet#örnek-veri-ve-hesaplar)).
+
+| E-posta | Şifre | Rol | Mobilde |
+|---|---|---|---|
+| `yolcu@subilet.com` | `Ornek.2026` | Yolcu (Elif Yıldız) | Biletlerim'de 2 aktif, 1 geçmiş, 1 iptal edilmiş bilet |
+| `admin@subilet.com` | Arka uçta `VarsayilanYonetici:Sifre` olarak verdiğiniz şifre (örnekte `SuBilet.2026`) | Admin | Yan menüde **Yönetici Paneli** |
+| `firma@subilet.com` | `Ornek.2026` | Firma Yetkilisi | Mobilde yolcu gibi görünür; firma paneli web'dedir |
+
+Yeni bir yolcu hesabı uygulamadaki **Kayıt Ol** ekranından da açılabilir.
+
+**Deneme kartı:** `4111 1111 1111 1111`, son kullanma tarihi bu ay ya da sonrası, CVV herhangi 3 hane. Ödeme simülasyondur; arka uca yalnızca kartın son 4 hanesi gider.
+
+**Kısa deneme:** Ankara → İstanbul, **Yarın** ile ara (örnek veride günde 3 sefer) → sefer ve koltuk seç → yolcu bilgileri (T.C. kimlik no algoritmaya uygun olmalı, ör. `10000000146`) → ödeme, `yolcu@subilet.com` ile giriş → onaydaki PNR → Biletlerim'de bilet, dokununca QR kod → **PNR ile Bilet Sorgula**'da PNR + soyad. Yönetici panelini denemek için çıkış yapıp `admin@subilet.com` ile girin.
 
 ## Proje Yapısı
 
