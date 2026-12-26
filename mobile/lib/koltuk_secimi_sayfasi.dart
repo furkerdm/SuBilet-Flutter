@@ -507,7 +507,10 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
           _lejant(),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Center(child: _otobus()),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Center(child: _otobus()),
+            ),
           ),
         ],
       ),
