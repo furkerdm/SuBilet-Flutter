@@ -115,11 +115,13 @@ class _YolcuBilgileriSayfasiState extends State<YolcuBilgileriSayfasi> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  'Koltuk $no · ${cinsiyet.gorunenAd} Yolcu',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
+                Expanded(
+                  child: Text(
+                    'Koltuk $no · ${cinsiyet.gorunenAd} Yolcu',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
                   ),
                 ),
               ],
