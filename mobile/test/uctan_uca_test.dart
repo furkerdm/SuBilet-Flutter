@@ -29,7 +29,7 @@ void main() {
       'kalkisZamani': '2026-12-30T10:00:00',
       'tahminiVarisZamani': '2026-12-30T15:00:00',
       'fiyat': 500,
-      'durumId': 1,
+      'durumId': 0,
       'durum': 'Aktif',
     };
 
@@ -111,7 +111,7 @@ void main() {
               'varisSehirAd': 'İstanbul',
               'kalkisZamani': '2026-12-30T10:00:00',
               'tahminiVarisZamani': '2026-12-30T15:00:00',
-              'durumId': 1,
+              'durumId': 0,
             },
           }),
           200,
@@ -145,7 +145,7 @@ void main() {
                 'varisSehirAd': 'İstanbul',
                 'kalkisZamani': '2026-12-30T10:00:00',
                 'tahminiVarisZamani': '2026-12-30T15:00:00',
-                'durumId': 1,
+                'durumId': 0,
               },
             },
           }),
@@ -169,9 +169,10 @@ void main() {
       'kalkisZamani': '2026-12-30T10:00:00',
       'tahminiVarisZamani': '2026-12-30T15:00:00',
       'fiyat': 500,
-      'durum': 1,
+      'durum': 0,
     });
     expect(eklenen.id, 10);
+    expect(eklenen.durum, SeferDurumu.aktif);
 
     // 2. Sefer arama
     final bulunan = await api.seferleriAra(
