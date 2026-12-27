@@ -507,9 +507,12 @@ class _KoltukSecimiSayfasiState extends State<KoltukSecimiSayfasi> {
           _lejant(),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Center(child: _otobus()),
+            // Ekrana sığınca ortalanır, sığmayınca yana kaydırılır
+            child: Center(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: _otobus(),
+              ),
             ),
           ),
         ],

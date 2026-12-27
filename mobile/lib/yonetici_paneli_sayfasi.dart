@@ -137,6 +137,9 @@ class _YoneticiPaneliSayfasiState extends State<YoneticiPaneliSayfasi> {
     return '${iki(z.day)}.${iki(z.month)}.${z.year} ${iki(z.hour)}:${iki(z.minute)}';
   }
 
+  Widget _ozetSatiri(Widget sol, Widget sag) =>
+      Row(children: [Expanded(child: sol), Expanded(child: sag)]);
+
   Widget _ozetKarti(String baslik, int deger, IconData ikon) {
     return Card(
       child: Padding(
@@ -233,19 +236,17 @@ class _YoneticiPaneliSayfasiState extends State<YoneticiPaneliSayfasi> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
           children: [
-            if (_ozet != null)
-              GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                childAspectRatio: 1.5,
-                children: [
-                  _ozetKarti('Şehir', _ozet!.sehirSayisi, Icons.location_city),
-                  _ozetKarti('Firma', _ozet!.firmaSayisi, Icons.business),
-                  _ozetKarti('Sefer', _ozet!.seferSayisi, Icons.directions_bus),
-                  _ozetKarti('Bilet', _ozet!.biletSayisi, Icons.confirmation_number),
-                ],
+            // Kartların yüksekliği içeriğe göredir; dar ekranda ve büyük yazıda taşmaz
+            if (_ozet != null) ...[
+              _ozetSatiri(
+                _ozetKarti('Şehir', _ozet!.sehirSayisi, Icons.location_city),
+                _ozetKarti('Firma', _ozet!.firmaSayisi, Icons.business),
               ),
+              _ozetSatiri(
+                _ozetKarti('Sefer', _ozet!.seferSayisi, Icons.directions_bus),
+                _ozetKarti('Bilet', _ozet!.biletSayisi, Icons.confirmation_number),
+              ),
+            ],
             const Padding(
               padding: EdgeInsets.fromLTRB(4, 16, 4, 8),
               child: Text(

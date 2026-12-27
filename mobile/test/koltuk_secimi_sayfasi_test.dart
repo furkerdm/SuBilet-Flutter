@@ -31,9 +31,10 @@ void main() {
   Future<void> sayfayiAc(
     WidgetTester tester, {
     int koltukSayisi = 8,
+    Size ekran = const Size(600, 900),
     Map<int, Cinsiyet> dolu = const {1: Cinsiyet.kadin, 4: Cinsiyet.erkek},
   }) async {
-    tester.view.physicalSize = const Size(600, 900);
+    tester.view.physicalSize = ekran;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -67,6 +68,16 @@ void main() {
   FilledButton devamDugmesi(WidgetTester tester) => tester.widget<FilledButton>(
     find.widgetWithText(FilledButton, 'Devam Et'),
   );
+
+  testWidgets('Koltuk haritası ekranda ortalanır', (tester) async {
+    for (final genislik in [411.0, 891.0]) {
+      await sayfayiAc(tester, ekran: Size(genislik, 900));
+
+      final solBosluk = tester.getRect(koltuk(1)).left;
+      final sagBosluk = genislik - tester.getRect(koltuk(4)).right;
+      expect(solBosluk, moreOrLessEquals(sagBosluk, epsilon: 1));
+    }
+  });
 
   testWidgets('Koltuklar çizilir, dolu koltuklar cinsiyete göre renklenir', (
     tester,
