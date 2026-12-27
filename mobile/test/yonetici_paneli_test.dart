@@ -33,9 +33,12 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  Future<void> paneliAc(WidgetTester tester, SahteSunucu sunucu) async {
-    // Telefon ekranı (390 x 844)
-    tester.view.physicalSize = const Size(1170, 2532);
+  Future<void> paneliAc(
+    WidgetTester tester,
+    SahteSunucu sunucu, {
+    Size ekran = const Size(390, 844),
+  }) async {
+    tester.view.physicalSize = ekran * 3;
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     final oturum = await girisliOturum(sunucu, roller: ['Admin']);
@@ -91,6 +94,23 @@ void main() {
     expect(find.text('Ankara → İstanbul'), findsOneWidget);
     expect(find.textContaining('Anadolu Ekspres (06 ABC 123)'), findsOneWidget);
   });
+
+  for (final ekran in const [Size(320, 568), Size(360, 640), Size(411, 891)]) {
+    testWidgets('Panel ${ekran.width.toInt()} px ekranda ve büyük yazıda taşmaz', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await paneliAc(
+        tester,
+        panelSunucusu([seferJson(kalkis: DateTime(2030, 1, 1, 10))]),
+        ekran: ekran,
+      );
+
+      expect(find.text('Bilet'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('Sunucu 403 dönerse yetki mesajı gösterilir', (tester) async {
     final sunucu = panelSunucusu([]);
